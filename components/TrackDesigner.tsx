@@ -64,6 +64,10 @@ export default function TrackDesigner() {
   const [movingId, setMovingId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+
+  const [trackId, setTrackId] = useState<string | null>(null);
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackLoadError, setTrackLoadError] = useState("");
   
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
