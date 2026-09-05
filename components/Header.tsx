@@ -30,26 +30,19 @@ export default function Header() {
       </Link>
 
       <nav className="header-actions">
+        <Link href="/designer" className="nav-button">Designer</Link>
         <Link href="/track-sets" className="nav-button">Track Sets</Link>
         <Link href="/account" className="nav-button">My Tracks</Link>
-
-        <button className="nav-button settings-button" aria-label="Settings">
-          ⚙
-        </button>
 
         {loading ? (
           <span className="auth-loading">Loading...</span>
         ) : user ? (
           <>
             <span className="user-email">{user.email}</span>
-            <button className="login-button" onClick={handleLogout}>
-              Logout
-            </button>
+            <button className="login-button" onClick={handleLogout}>Logout</button>
           </>
         ) : (
-          <Link href="/login" className="login-button">
-            Login
-          </Link>
+          <Link href="/login" className="login-button">Login</Link>
         )}
       </nav>
     </header>
