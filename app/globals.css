@@ -455,6 +455,7 @@
   margin-left: 8px;
   align-items: center;
   justify-content: center;
+  min-height:42px;
   gap: 6px;
   width: 118px;
   border: none;
