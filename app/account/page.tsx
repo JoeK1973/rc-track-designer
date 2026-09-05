@@ -60,37 +60,77 @@ function TrackPreview({ track }: { track: TrackDesign }) {
 
       <div
         className="track-preview-grid"
-        style={{
-          aspectRatio: `${trackLength} / ${trackWidth}`,
-        }}
+        style={
+          {
+            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
+          } as React.CSSProperties
+        }
       >
-        {pieces.map((piece) => {
-          const pieceLengthPercent =
-            (piece.length / trackLength) * 100;
+        <svg
+          viewBox={`0 0 ${trackLength} ${trackWidth}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="track-preview-svg"
+        >
+          {pieces.map((piece) => {
+            const centreX = (piece.x / 100) * trackLength;
+            const centreY = (piece.y / 100) * trackWidth;
 
-          return (
-            <div
-              key={piece.instanceId}
-              className={`track-preview-piece ${
-                piece.type === "oval"
-                  ? "track-preview-piece-oval"
-                  : ""
-              }`}
-              style={{
-                left: `${piece.x}%`,
-                top: `${piece.y}%`,
-                width: `${pieceLengthPercent}%`,
-                transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
-              }}
-            >
-              <div className="track-preview-piece-line" />
+            const angle =
+              (piece.rotation * Math.PI) / 180;
 
-              {piece.type === "oval" && (
-                <div className="track-preview-piece-oval-end" />
-              )}
-            </div>
-          );
-        })}
+            const halfLength = piece.length / 2;
+
+            const x1 =
+              centreX -
+              Math.cos(angle) * halfLength;
+
+            const y1 =
+              centreY -
+              Math.sin(angle) * halfLength;
+
+            const x2 =
+              centreX +
+              Math.cos(angle) * halfLength;
+
+            const y2 =
+              centreY +
+              Math.sin(angle) * halfLength;
+
+            return (
+              <g key={piece.instanceId}>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  className={
+                    piece.type === "oval"
+                      ? "track-preview-svg-oval"
+                      : "track-preview-svg-piece"
+                  }
+                />
+
+                {piece.type === "oval" && (
+                  <>
+                    <circle
+                      cx={x1}
+                      cy={y1}
+                      r="0.12"
+                      className="track-preview-svg-oval-end"
+                    />
+
+                    <circle
+                      cx={x2}
+                      cy={y2}
+                      r="0.12"
+                      className="track-preview-svg-oval-end"
+                    />
+                  </>
+                )}
+              </g>
+            );
+          })}
+        </svg>
       </div>
     </div>
   );
