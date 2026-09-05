@@ -128,71 +128,75 @@ export default function TrackDesigner() {
     };
   }, []);
 
-    useEffect(() => {
-    const requestedTrackId = searchParams.get("track");
+useEffect(() => {
+  const requestedTrackId = searchParams.get("track");
 
-    if (!user || !requestedTrackId) {
-      setTrackId(null);
-      setTrackLoading(false);
-      setTrackLoadError("");
-      return;
-    }
+  if (!user || !requestedTrackId) {
+    setTrackId(null);
+    setTrackLoading(false);
+    setTrackLoadError("");
+    return;
+  }
 
-    let cancelled = false;
+  const currentUser = user;
+  const currentTrackId = requestedTrackId;
 
-    async function loadTrack() {
-      setTrackLoading(true);
-      setTrackLoadError("");
+  let cancelled = false;
 
-      try {
-        const trackRef = doc(db, "trackDesigns", requestedTrackId);
-        const trackSnapshot = await getDoc(trackRef);
+  async function loadTrack() {
+    setTrackLoading(true);
+    setTrackLoadError("");
 
-        if (cancelled) return;
+    try {
+      const trackRef = doc(db, "trackDesigns", currentTrackId);
+      const trackSnapshot = await getDoc(trackRef);
 
-        if (!trackSnapshot.exists()) {
-          setTrackLoadError("This saved track could not be found.");
-          setTrackLoading(false);
-          return;
-        }
+      if (cancelled) return;
 
-        const data = trackSnapshot.data();
-
-        if (data.ownerId !== user.uid) {
-          setTrackLoadError("You do not have permission to open this track.");
-          setTrackLoading(false);
-          return;
-        }
-
-        setTrackId(trackSnapshot.id);
-        setDesignName(data.name ?? "");
-        setTrackLength(Number(data.trackLength) || 12);
-        setTrackWidth(Number(data.trackWidth) || 8);
-        setRostrum(data.rostrum ?? "bottom");
-        setSelectedSetId(data.trackSetId ?? "");
-        setPlacedPieces(Array.isArray(data.placedPieces) ? data.placedPieces : []);
-        setSelectedPieceId(null);
-
-        setSettingsOpen(false);
+      if (!trackSnapshot.exists()) {
+        setTrackLoadError("This saved track could not be found.");
         setTrackLoading(false);
-      } catch (loadError) {
-        console.error(loadError);
+        return;
+      }
 
-        if (!cancelled) {
-          setTrackLoadError(
-            "Unable to load this saved track. Please try again."
-          );
-          setTrackLoading(false);
-        }
+      const data = trackSnapshot.data();
+
+      if (data.ownerId !== currentUser.uid) {
+        setTrackLoadError("You do not have permission to open this track.");
+        setTrackLoading(false);
+        return;
+      }
+
+      setTrackId(trackSnapshot.id);
+      setDesignName(data.name ?? "");
+      setTrackLength(Number(data.trackLength) || 12);
+      setTrackWidth(Number(data.trackWidth) || 8);
+      setRostrum(data.rostrum ?? "bottom");
+      setSelectedSetId(data.trackSetId ?? "");
+      setPlacedPieces(
+        Array.isArray(data.placedPieces) ? data.placedPieces : []
+      );
+      setSelectedPieceId(null);
+      setSettingsOpen(false);
+      setTrackLoading(false);
+    } catch (loadError) {
+      console.error(loadError);
+
+      if (!cancelled) {
+        setTrackLoadError(
+          "Unable to load this saved track. Please try again."
+        );
+        setTrackLoading(false);
       }
     }
+  }
 
-    loadTrack();
+  loadTrack();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [user, searchParams]);
+  return () => {
+    cancelled = true;
+  };
+}, [user, searchParams]);
 
   const selectedSet = useMemo(
     () => trackSets.find((set) => set.id === selectedSetId),
