@@ -58,31 +58,24 @@ function TrackPreview({ track }: { track: TrackDesign }) {
         ROSTRUM
       </div>
 
-<div
-  className="track-preview-grid"
-  style={
-    {
-      "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
-    } as React.CSSProperties
-  }
->
+      <div
+        className="track-preview-grid"
+        style={
+          {
+            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
+          } as React.CSSProperties
+        }
+      >
         <svg
           viewBox={`0 0 ${trackLength} ${trackWidth}`}
-          preserveAspectRatio="none"
-          width="100%"
-          height="100%"
-          style={{
-            position: "absolute",
-            inset: 0,
-            overflow: "visible",
-          }}
+          preserveAspectRatio="xMidYMid meet"
+          className="track-preview-svg"
         >
           {pieces.map((piece) => {
             const centreX = (piece.x / 100) * trackLength;
             const centreY = (piece.y / 100) * trackWidth;
 
             const angle = (piece.rotation * Math.PI) / 180;
-
             const halfLength = piece.length / 2;
 
             const x1 =
