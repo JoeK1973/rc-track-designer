@@ -455,39 +455,62 @@ export default function TrackDesigner() {
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
 
-              {placedPieces.map((piece) => {
-                const lengthPercent = Math.min(100, (piece.length / safeLength) * 100);
-                const position = labelPosition(piece);
+{placedPieces.map((piece) => {
+  const lengthPercent = Math.min(
+    100,
+    (piece.length / safeLength) * 100
+  );
 
-return (
-  <div
-    key={piece.instanceId}
-    className="placed-piece-wrapper"
-    style={{
-      left: `${piece.x}%`,
-      top: `${piece.y}%`,
-      width: `${lengthPercent}%`,
-    }}
-  >
-    <div
-      className={`placed-piece ${piece.type} ${
-        selectedPieceId === piece.instanceId ? "selected" : ""
-      }`}
-      style={{
-        transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
-      }}
-      onPointerDown={(event) => startMoving(event, piece.instanceId)}
-    >
-      <span className="placed-line"></span>
-      {piece.type === "oval" && <span className="placed-oval"></span>}
-    </div>
+  const position = labelPosition(piece);
 
-    <span className={`placed-length label-${position}`}>
-      {formatLength(piece.length)}
-    </span>
-  </div>
-                );
-              })}
+  const labelStyle: CSSProperties = {
+    left:
+      position === "left"
+        ? `calc(${piece.x}% - 3%)`
+        : position === "right"
+          ? `calc(${piece.x}% + 3%)`
+          : `${piece.x}%`,
+
+    top:
+      position === "above"
+        ? `calc(${piece.y}% - 4%)`
+        : `${piece.y}%`,
+  };
+
+  return (
+    <>
+      <div
+        key={piece.instanceId}
+        className={`placed-piece ${piece.type} ${
+          selectedPieceId === piece.instanceId ? "selected" : ""
+        }`}
+        style={{
+          left: `${piece.x}%`,
+          top: `${piece.y}%`,
+          width: `${lengthPercent}%`,
+          transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
+        }}
+        onPointerDown={(event) =>
+          startMoving(event, piece.instanceId)
+        }
+      >
+        <span className="placed-line"></span>
+
+        {piece.type === "oval" && (
+          <span className="placed-oval"></span>
+        )}
+      </div>
+
+      <span
+        key={`${piece.instanceId}-label`}
+        className={`placed-length-canvas label-${position}`}
+        style={labelStyle}
+      >
+        {formatLength(piece.length)}
+      </span>
+    </>
+  );
+})}
 
               {dragPreview && (
                 <div
