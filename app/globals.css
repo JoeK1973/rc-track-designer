@@ -547,3 +547,29 @@
   right: 2px;
   transform: translateY(-50%) rotate(90deg);
 }
+
+.track-preview-grid {
+  position: relative;
+  overflow: hidden;
+}
+
+.track-preview-svg-piece {
+  stroke: #f3f4f6;
+  stroke-width: 0.12;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.track-preview-svg-oval {
+  stroke: #f3f4f6;
+  stroke-width: 0.12;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.track-preview-svg-oval-end {
+  fill: #171b20;
+  stroke: #f3f4f6;
+  stroke-width: 0.08;
+  vector-effect: non-scaling-stroke;
+}
