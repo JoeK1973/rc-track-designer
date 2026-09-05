@@ -459,33 +459,33 @@ export default function TrackDesigner() {
                 const lengthPercent = Math.min(100, (piece.length / safeLength) * 100);
                 const position = labelPosition(piece);
 
-                return (
-                  <div
-                    key={piece.instanceId}
-                    className={`placed-piece ${piece.type} ${selectedPieceId === piece.instanceId ? "selected" : ""}`}
-                    style={{
-                      left: `${piece.x}%`,
-                      top: `${piece.y}%`,
-                      width: `${lengthPercent}%`,
-                      transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
-                    }}
-                    onPointerDown={(event) => startMoving(event, piece.instanceId)}
-                  >
-                    <span className="placed-line"></span>
-                    {piece.type === "oval" && <span className="placed-oval"></span>}
+return (
+  <div
+    key={piece.instanceId}
+    className="placed-piece-wrapper"
+    style={{
+      left: `${piece.x}%`,
+      top: `${piece.y}%`,
+      width: `${lengthPercent}%`,
+    }}
+  >
+    <div
+      className={`placed-piece ${piece.type} ${
+        selectedPieceId === piece.instanceId ? "selected" : ""
+      }`}
+      style={{
+        transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
+      }}
+      onPointerDown={(event) => startMoving(event, piece.instanceId)}
+    >
+      <span className="placed-line"></span>
+      {piece.type === "oval" && <span className="placed-oval"></span>}
+    </div>
 
-<span
-  className={`placed-length label-${position}`}
-  style={{
-    transform:
-      position === "above"
-        ? `translateX(-50%) rotate(${-piece.rotation}deg)`
-        : `translateY(-50%) rotate(${-piece.rotation}deg)`,
-  }}
->
-  {formatLength(piece.length)}
-</span>
-                  </div>
+    <span className={`placed-length label-${position}`}>
+      {formatLength(piece.length)}
+    </span>
+  </div>
                 );
               })}
 
