@@ -11,6 +11,7 @@ type Piece = { id: string; type: "straight" | "oval"; length: number };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 type PlacedPiece = Piece & { instanceId: string; x: number; y: number };
+type DragPreview = Piece & { x: number; y: number };
 
 export default function TrackDesigner() {
   const [user, setUser] = useState<User | null>(null);
@@ -25,6 +26,7 @@ export default function TrackDesigner() {
   const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([]);
   const [draggingPiece, setDraggingPiece] = useState<Piece | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,63 +66,73 @@ export default function TrackDesigner() {
   function pointToCanvas(clientX: number, clientY: number) {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return null;
-    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-    return { x, y };
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      return null;
+    }
+    return {
+      x: Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)),
+      y: Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100)),
+    };
+  }
+
+  function updateDragPreview(clientX: number, clientY: number) {
+    if (!draggingPiece) return;
+    const point = pointToCanvas(clientX, clientY);
+    setDragPreview(point ? { ...draggingPiece, ...point } : null);
   }
 
   function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
     event.preventDefault();
     setDraggingPiece(piece);
+    setDragPreview(null);
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   }
 
-  function finishPointer(event: React.PointerEvent) {
-    const point = pointToCanvas(event.clientX, event.clientY);
-
-    if (draggingPiece && point) {
-      setPlacedPieces((current) => [
-        ...current,
-        {
-          ...draggingPiece,
-          instanceId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          x: point.x,
-          y: point.y,
-        },
-      ]);
-    }
-
-    if (movingId && point) {
-      setPlacedPieces((current) =>
-        current.map((piece) => piece.instanceId === movingId ? { ...piece, ...point } : piece)
-      );
-    }
-
-    setDraggingPiece(null);
-    setMovingId(null);
+  function startMoving(event: React.PointerEvent, instanceId: string) {
+    event.stopPropagation();
+    event.preventDefault();
+    setMovingId(instanceId);
   }
 
   useEffect(() => {
+    function handlePointerMove(event: PointerEvent) {
+      if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
+
+      if (movingId) {
+        const point = pointToCanvas(event.clientX, event.clientY);
+        if (point) {
+          setPlacedPieces((current) =>
+            current.map((piece) => piece.instanceId === movingId ? { ...piece, ...point } : piece)
+          );
+        }
+      }
+    }
+
     function handlePointerUp(event: PointerEvent) {
-      if (!draggingPiece && !movingId) return;
       const point = pointToCanvas(event.clientX, event.clientY);
+
       if (draggingPiece && point) {
         setPlacedPieces((current) => [...current, {
           ...draggingPiece,
           instanceId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
           ...point,
         }]);
-      } else if (movingId && point) {
-        setPlacedPieces((current) =>
-          current.map((piece) => piece.instanceId === movingId ? { ...piece, ...point } : piece)
-        );
       }
+
       setDraggingPiece(null);
       setMovingId(null);
+      setDragPreview(null);
     }
+
+    window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
-    return () => window.removeEventListener("pointerup", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
   }, [draggingPiece, movingId]);
+
+  const previewLengthPercent = dragPreview ? Math.min(100, (dragPreview.length / safeLength) * 100) : 0;
 
   return (
     <div className="designer-shell">
@@ -167,13 +179,13 @@ export default function TrackDesigner() {
             </div>
           </>}
           {error && <p className="designer-error">{error}</p>}
-          <div className="designer-phase-note"><strong>Phase 4.2</strong><span>Drag a piece onto the grid. Drag placed pieces again to reposition them.</span></div>
+          <div className="designer-phase-note"><strong>Phase 4.2.1</strong><span>Live preview shows exactly where a piece will land before you release it.</span></div>
         </aside>
 
         <section className="track-canvas-section">
           <div className="canvas-heading"><div><h2>Editable track area</h2><p>{safeLength}m × {safeWidth}m · 1m grid</p></div><span className="placed-count">{placedPieces.length} placed</span></div>
           <div className="canvas-scroll">
-            <div ref={canvasRef} onPointerUp={finishPointer}
+            <div ref={canvasRef}
               className={`track-canvas rostrum-${rostrum} ${draggingPiece ? "is-droppable" : ""}`}
               style={{"--track-columns": safeLength, "--track-rows": safeWidth, aspectRatio: `${safeLength} / ${safeWidth}`} as CSSProperties}>
               <div className="rostrum-label">ROSTRUM</div>
@@ -186,7 +198,7 @@ export default function TrackDesigner() {
                   <div key={piece.instanceId}
                     className={`placed-piece ${piece.type}`}
                     style={{left: `${piece.x}%`, top: `${piece.y}%`, width: `${lengthPercent}%`}}
-                    onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); setMovingId(piece.instanceId); }}>
+                    onPointerDown={(event) => startMoving(event, piece.instanceId)}>
                     <span className="placed-line"></span>
                     {piece.type === "oval" && <span className="placed-oval"></span>}
                     <span className="placed-length">{formatLength(piece.length)}</span>
@@ -194,7 +206,16 @@ export default function TrackDesigner() {
                 );
               })}
 
-              {placedPieces.length === 0 && <div className="canvas-empty-message"><span>+</span><strong>Your track design starts here</strong><small>Drag a track piece from the left onto the grid.</small></div>}
+              {dragPreview && (
+                <div className={`placed-piece drag-preview ${dragPreview.type}`}
+                  style={{left: `${dragPreview.x}%`, top: `${dragPreview.y}%`, width: `${previewLengthPercent}%`}}>
+                  <span className="placed-line"></span>
+                  {dragPreview.type === "oval" && <span className="placed-oval"></span>}
+                  <span className="placed-length">{formatLength(dragPreview.length)}</span>
+                </div>
+              )}
+
+              {placedPieces.length === 0 && !dragPreview && <div className="canvas-empty-message"><span>+</span><strong>Your track design starts here</strong><small>Drag a track piece from the left onto the grid.</small></div>}
             </div>
           </div>
         </section>
