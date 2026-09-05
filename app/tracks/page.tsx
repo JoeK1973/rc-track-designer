@@ -5,6 +5,8 @@ import Link from "next/link";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   collection,
+  deleteDoc,
+  doc,
   onSnapshot,
   orderBy,
   query,
@@ -36,6 +38,7 @@ export default function TracksPage() {
   const [tracks, setTracks] = useState<TrackDesign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingTrackId, setDeletingTrackId] = useState<string | null>(null);
 
   useEffect(() => {
     let unsubscribeTracks: (() => void) | undefined;
@@ -107,6 +110,28 @@ export default function TracksPage() {
       year: "numeric",
     });
   }
+
+  async function deleteTrack(trackId: string, trackName: string) {
+  if (!user) return;
+
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${trackName}"? This cannot be undone.`
+  );
+
+  if (!confirmed) return;
+
+  setDeletingTrackId(trackId);
+  setError("");
+
+  try {
+    await deleteDoc(doc(db, "trackDesigns", trackId));
+  } catch (deleteError) {
+    console.error(deleteError);
+    setError("Unable to delete this track. Please try again.");
+  } finally {
+    setDeletingTrackId(null);
+  }
+}
 
   if (!loading && !user) {
     return (
@@ -208,6 +233,15 @@ export default function TracksPage() {
   >
     Open track
   </Link>
+
+  <button
+    type="button"
+    className="saved-track-delete-button"
+    onClick={() => deleteTrack(track.id, track.name)}
+    disabled={deletingTrackId === track.id}
+  >
+    {deletingTrackId === track.id ? "Deleting..." : "Delete"}
+  </button>
 </div>
             </article>
           ))}
