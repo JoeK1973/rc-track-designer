@@ -16,6 +16,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -322,7 +323,7 @@ useEffect(() => {
     setSelectedPieceId(null);
   }
 
-  async function saveTrackDesign() {
+async function saveTrackDesign() {
   if (!user) {
     setSaveMessage("Please log in before saving a track design.");
     return;
@@ -344,7 +345,7 @@ useEffect(() => {
   setSaveMessage("");
 
   try {
-    await addDoc(collection(db, "trackDesigns"), {
+    const trackData = {
       ownerId: user.uid,
       name: trimmedName,
       trackLength: safeLength,
@@ -352,11 +353,28 @@ useEffect(() => {
       rostrum,
       trackSetId: selectedSetId,
       placedPieces,
-      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
 
-    setSaveMessage("Track design saved successfully.");
+    if (trackId) {
+      await updateDoc(
+        doc(db, "trackDesigns", trackId),
+        trackData
+      );
+
+      setSaveMessage("Track changes saved successfully.");
+    } else {
+      const newTrack = await addDoc(
+        collection(db, "trackDesigns"),
+        {
+          ...trackData,
+          createdAt: serverTimestamp(),
+        }
+      );
+
+      setTrackId(newTrack.id);
+      setSaveMessage("Track design saved successfully.");
+    }
   } catch (saveError) {
     console.error(saveError);
     setSaveMessage("Unable to save the track design. Please try again.");
@@ -364,7 +382,7 @@ useEffect(() => {
     setSaving(false);
   }
 }
-
+  
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
@@ -455,7 +473,11 @@ useEffect(() => {
       onClick={saveTrackDesign}
       disabled={saving}
     >
-      {saving ? "Saving..." : "Save Track"}
+{saving
+  ? "Saving..."
+  : trackId
+    ? "Save Changes"
+    : "Save Track"}
     </button>
 
     <button
