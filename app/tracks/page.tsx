@@ -58,12 +58,14 @@ function TrackPreview({ track }: { track: TrackDesign }) {
         ROSTRUM
       </div>
 
-      <div
-        className="track-preview-grid"
-        style={{
-          aspectRatio: `${trackLength} / ${trackWidth}`,
-        }}
-      >
+<div
+  className="track-preview-grid"
+  style={
+    {
+      "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
+    } as React.CSSProperties
+  }
+>
         <svg
           viewBox={`0 0 ${trackLength} ${trackWidth}`}
           preserveAspectRatio="none"
