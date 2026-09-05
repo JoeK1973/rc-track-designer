@@ -466,12 +466,20 @@
 
 .track-preview-grid {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
+  top: 50%;
+  left: 50%;
+
+  height: calc(100% - 28px);
+  width: auto;
+  max-width: calc(100% - 28px);
+
+  aspect-ratio: var(--track-aspect-ratio);
+
+  transform: translate(-50%, -50%);
+
   overflow: hidden;
   border-radius: 8px;
+
   background-image:
     linear-gradient(
       to right,
@@ -483,6 +491,7 @@
       rgba(255, 255, 255, 0.08) 1px,
       transparent 1px
     );
+
   background-size: 20px 20px;
 }
 
