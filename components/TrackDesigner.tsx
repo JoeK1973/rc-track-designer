@@ -49,6 +49,8 @@ function labelPosition(piece: { x: number; rotation?: number }) {
 }
 
 export default function TrackDesigner() {
+  const searchParams = useSearchParams();
+  
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
   const [selectedSetId, setSelectedSetId] = useState("");
@@ -125,6 +127,72 @@ export default function TrackDesigner() {
       if (unsubscribeSets) unsubscribeSets();
     };
   }, []);
+
+    useEffect(() => {
+    const requestedTrackId = searchParams.get("track");
+
+    if (!user || !requestedTrackId) {
+      setTrackId(null);
+      setTrackLoading(false);
+      setTrackLoadError("");
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadTrack() {
+      setTrackLoading(true);
+      setTrackLoadError("");
+
+      try {
+        const trackRef = doc(db, "trackDesigns", requestedTrackId);
+        const trackSnapshot = await getDoc(trackRef);
+
+        if (cancelled) return;
+
+        if (!trackSnapshot.exists()) {
+          setTrackLoadError("This saved track could not be found.");
+          setTrackLoading(false);
+          return;
+        }
+
+        const data = trackSnapshot.data();
+
+        if (data.ownerId !== user.uid) {
+          setTrackLoadError("You do not have permission to open this track.");
+          setTrackLoading(false);
+          return;
+        }
+
+        setTrackId(trackSnapshot.id);
+        setDesignName(data.name ?? "");
+        setTrackLength(Number(data.trackLength) || 12);
+        setTrackWidth(Number(data.trackWidth) || 8);
+        setRostrum(data.rostrum ?? "bottom");
+        setSelectedSetId(data.trackSetId ?? "");
+        setPlacedPieces(Array.isArray(data.placedPieces) ? data.placedPieces : []);
+        setSelectedPieceId(null);
+
+        setSettingsOpen(false);
+        setTrackLoading(false);
+      } catch (loadError) {
+        console.error(loadError);
+
+        if (!cancelled) {
+          setTrackLoadError(
+            "Unable to load this saved track. Please try again."
+          );
+          setTrackLoading(false);
+        }
+      }
+    }
+
+    loadTrack();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, searchParams]);
 
   const selectedSet = useMemo(
     () => trackSets.find((set) => set.id === selectedSetId),
@@ -429,6 +497,18 @@ export default function TrackDesigner() {
         </section>
       )}
 
+      {trackLoading && (
+        <p className="designer-note">
+          Loading saved track...
+        </p>
+      )}
+
+      {trackLoadError && (
+        <p className="designer-error">
+          {trackLoadError}
+        </p>
+      )}      
+      
       <div className="designer-workspace">
         <aside className="track-pieces-panel">
           <div>
