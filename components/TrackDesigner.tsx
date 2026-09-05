@@ -257,6 +257,106 @@ useEffect(() => {
     };
   }
 
+  type CanvasPoint = {
+  x: number;
+  y: number;
+};
+
+function getPieceEndpoints(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">
+): [CanvasPoint, CanvasPoint] {
+  const centreX = (piece.x / 100) * safeLength;
+  const centreY = (piece.y / 100) * safeWidth;
+
+  const angle = (piece.rotation * Math.PI) / 180;
+  const halfLength = piece.length / 2;
+
+  const start = {
+    x: centreX - Math.cos(angle) * halfLength,
+    y: centreY - Math.sin(angle) * halfLength,
+  };
+
+  const end = {
+    x: centreX + Math.cos(angle) * halfLength,
+    y: centreY + Math.sin(angle) * halfLength,
+  };
+
+  return [start, end];
+}
+
+function metresToCanvasPoint(point: CanvasPoint) {
+  return {
+    x: (point.x / safeLength) * 100,
+    y: (point.y / safeWidth) * 100,
+  };
+}
+
+function distanceBetween(a: CanvasPoint, b: CanvasPoint) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function snapPiecePosition(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  otherPieces: PlacedPiece[]
+) {
+  const SNAP_DISTANCE_METRES = 0.35;
+
+  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
+
+  let closest:
+    | {
+        movingEndpoint: CanvasPoint;
+        targetEndpoint: CanvasPoint;
+        distance: number;
+      }
+    | null = null;
+
+  for (const otherPiece of otherPieces) {
+    const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
+
+    for (const movingEndpoint of [pieceStart, pieceEnd]) {
+      for (const targetEndpoint of [otherStart, otherEnd]) {
+        const distance = distanceBetween(
+          movingEndpoint,
+          targetEndpoint
+        );
+
+        if (
+          distance <= SNAP_DISTANCE_METRES &&
+          (!closest || distance < closest.distance)
+        ) {
+          closest = {
+            movingEndpoint,
+            targetEndpoint,
+            distance,
+          };
+        }
+      }
+    }
+  }
+
+  if (!closest) {
+    return {
+      x: piece.x,
+      y: piece.y,
+    };
+  }
+
+  const centreX = (piece.x / 100) * safeLength;
+  const centreY = (piece.y / 100) * safeWidth;
+
+  const offsetX =
+    closest.targetEndpoint.x - closest.movingEndpoint.x;
+
+  const offsetY =
+    closest.targetEndpoint.y - closest.movingEndpoint.y;
+
+  return metresToCanvasPoint({
+    x: centreX + offsetX,
+    y: centreY + offsetY,
+  });
+}
+
   function updateDragPreview(clientX: number, clientY: number) {
     if (!draggingPiece) return;
     const point = pointToCanvas(clientX, clientY);
@@ -387,36 +487,79 @@ async function saveTrackDesign() {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
 
-      if (movingId) {
-        const point = pointToCanvas(event.clientX, event.clientY);
-        if (point) {
-          setPlacedPieces((current) =>
-            current.map((piece) =>
-              piece.instanceId === movingId ? { ...piece, ...point } : piece
-            )
-          );
-        }
-      }
+if (movingId) {
+  const point = pointToCanvas(
+    event.clientX,
+    event.clientY
+  );
+
+  if (point) {
+    setPlacedPieces((current) => {
+      const movingPiece = current.find(
+        (piece) => piece.instanceId === movingId
+      );
+
+      if (!movingPiece) return current;
+
+      const candidate: PlacedPiece = {
+        ...movingPiece,
+        ...point,
+      };
+
+      const otherPieces = current.filter(
+        (piece) => piece.instanceId !== movingId
+      );
+
+      const snappedPosition = snapPiecePosition(
+        candidate,
+        otherPieces
+      );
+
+      return current.map((piece) =>
+        piece.instanceId === movingId
+          ? {
+              ...piece,
+              ...snappedPosition,
+            }
+          : piece
+      );
+    });
+  }
+}
+      
     }
 
     function handlePointerUp(event: PointerEvent) {
       const point = pointToCanvas(event.clientX, event.clientY);
 
-      if (draggingPiece && point) {
-        const instanceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+if (draggingPiece && point) {
+  const instanceId =
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-        setPlacedPieces((current) => [
-          ...current,
-          {
-            ...draggingPiece,
-            instanceId,
-            rotation: 0,
-            ...point,
-          },
-        ]);
+  setPlacedPieces((current) => {
+    const newPiece: PlacedPiece = {
+      ...draggingPiece,
+      instanceId,
+      rotation: 0,
+      ...point,
+    };
 
-        setSelectedPieceId(instanceId);
-      }
+    const snappedPosition = snapPiecePosition(
+      newPiece,
+      current
+    );
+
+    return [
+      ...current,
+      {
+        ...newPiece,
+        ...snappedPosition,
+      },
+    ];
+  });
+
+  setSelectedPieceId(instanceId);
+}
 
       setDraggingPiece(null);
       setMovingId(null);
