@@ -10,12 +10,14 @@ import { formatLength } from "@/lib/formatLength";
 type Piece = { id: string; type: "straight" | "oval"; length: number };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
+
 type PlacedPiece = Piece & {
   instanceId: string;
   x: number;
   y: number;
   rotation: number;
 };
+
 type DragPreview = Piece & { x: number; y: number };
 
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
@@ -30,11 +32,13 @@ export default function TrackDesigner() {
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([]);
   const [draggingPiece, setDraggingPiece] = useState<Piece | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+
   const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,12 +102,22 @@ export default function TrackDesigner() {
     [placedPieces, selectedPieceId]
   );
 
+  const availableLengths = useMemo(() => {
+    if (!selectedPiece || !selectedSet) return [];
+
+    return [...new Set(
+      selectedSet.pieces
+        .filter((piece) => piece.type === selectedPiece.type)
+        .map((piece) => Number(piece.length))
+        .filter((length) => Number.isFinite(length) && length > 0)
+    )].sort((a, b) => a - b);
+  }, [selectedPiece, selectedSet]);
+
   const safeLength = Math.max(1, Math.min(50, Number(trackLength) || 1));
   const safeWidth = Math.max(1, Math.min(50, Number(trackWidth) || 1));
 
   function pointToCanvas(clientX: number, clientY: number) {
     const rect = canvasRef.current?.getBoundingClientRect();
-
     if (!rect) return null;
 
     if (
@@ -123,9 +137,7 @@ export default function TrackDesigner() {
 
   function updateDragPreview(clientX: number, clientY: number) {
     if (!draggingPiece) return;
-
     const point = pointToCanvas(clientX, clientY);
-
     setDragPreview(point ? { ...draggingPiece, ...point } : null);
   }
 
@@ -134,7 +146,6 @@ export default function TrackDesigner() {
     setSelectedPieceId(null);
     setDraggingPiece(piece);
     setDragPreview(null);
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
@@ -159,11 +170,33 @@ export default function TrackDesigner() {
     );
   }
 
+  function changeSelectedLength(direction: -1 | 1) {
+    if (!selectedPieceId || !selectedPiece || availableLengths.length === 0) return;
+
+    const currentIndex = availableLengths.findIndex(
+      (length) => Math.abs(length - selectedPiece.length) < 0.000001
+    );
+
+    const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = Math.max(
+      0,
+      Math.min(availableLengths.length - 1, safeIndex + direction)
+    );
+
+    const nextLength = availableLengths[nextIndex];
+
+    setPlacedPieces((current) =>
+      current.map((piece) =>
+        piece.instanceId === selectedPieceId
+          ? { ...piece, length: nextLength }
+          : piece
+      )
+    );
+  }
+
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
-      if (draggingPiece) {
-        updateDragPreview(event.clientX, event.clientY);
-      }
+      if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
 
       if (movingId) {
         const point = pointToCanvas(event.clientX, event.clientY);
@@ -214,6 +247,17 @@ export default function TrackDesigner() {
   const previewLengthPercent = dragPreview
     ? Math.min(100, (dragPreview.length / safeLength) * 100)
     : 0;
+
+  const currentLengthIndex = selectedPiece
+    ? availableLengths.findIndex(
+        (length) => Math.abs(length - selectedPiece.length) < 0.000001
+      )
+    : -1;
+
+  const atSmallestLength = currentLengthIndex <= 0;
+  const atLargestLength =
+    currentLengthIndex === -1 ||
+    currentLengthIndex >= availableLengths.length - 1;
 
   return (
     <div className="designer-shell">
@@ -322,7 +366,10 @@ export default function TrackDesigner() {
                 Track set
                 <select
                   value={selectedSetId}
-                  onChange={(e) => setSelectedSetId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedSetId(e.target.value);
+                    setSelectedPieceId(null);
+                  }}
                 >
                   {trackSets.map((set) => (
                     <option key={set.id} value={set.id}>
@@ -357,8 +404,8 @@ export default function TrackDesigner() {
           {error && <p className="designer-error">{error}</p>}
 
           <div className="designer-phase-note">
-            <strong>Phase 4.3</strong>
-            <span>Click a placed piece to select it, then rotate it in precise 45° steps.</span>
+            <strong>Phase 4.4</strong>
+            <span>Resize a selected piece using only lengths from this track set.</span>
           </div>
         </aside>
 
@@ -366,9 +413,7 @@ export default function TrackDesigner() {
           <div className="canvas-heading">
             <div>
               <h2>Editable track area</h2>
-              <p>
-                {safeLength}m × {safeWidth}m · 1m grid
-              </p>
+              <p>{safeLength}m × {safeWidth}m · 1m grid</p>
             </div>
 
             <span className="placed-count">{placedPieces.length} placed</span>
@@ -381,25 +426,50 @@ export default function TrackDesigner() {
                   {selectedPiece.type === "straight" ? "Straight" : "Oval end"} ·{" "}
                   {formatLength(selectedPiece.length)}
                 </strong>
-                <span>Rotation: {selectedPiece.rotation}°</span>
+                <span>
+                  Rotation: {selectedPiece.rotation}° ·{" "}
+                  {availableLengths.length} available lengths
+                </span>
               </div>
 
-              <div className="rotation-buttons">
-                <button
-                  type="button"
-                  onClick={() => rotateSelected(-1)}
-                  title="Rotate anti-clockwise 45 degrees"
-                >
-                  ↺ <span>45°</span>
-                </button>
+              <div className="piece-edit-buttons">
+                <div className="length-buttons">
+                  <button
+                    type="button"
+                    onClick={() => changeSelectedLength(-1)}
+                    disabled={atSmallestLength}
+                    title="Use the next shorter available piece"
+                  >
+                    − <span>Length</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => rotateSelected(1)}
-                  title="Rotate clockwise 45 degrees"
-                >
-                  ↻ <span>45°</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => changeSelectedLength(1)}
+                    disabled={atLargestLength}
+                    title="Use the next longer available piece"
+                  >
+                    + <span>Length</span>
+                  </button>
+                </div>
+
+                <div className="rotation-buttons">
+                  <button
+                    type="button"
+                    onClick={() => rotateSelected(-1)}
+                    title="Rotate anti-clockwise 45 degrees"
+                  >
+                    ↺ <span>45°</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => rotateSelected(1)}
+                    title="Rotate clockwise 45 degrees"
+                  >
+                    ↻ <span>45°</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -426,10 +496,7 @@ export default function TrackDesigner() {
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
 
               {placedPieces.map((piece) => {
-                const lengthPercent = Math.min(
-                  100,
-                  (piece.length / safeLength) * 100
-                );
+                const lengthPercent = Math.min(100, (piece.length / safeLength) * 100);
 
                 return (
                   <div
@@ -446,10 +513,7 @@ export default function TrackDesigner() {
                     onPointerDown={(event) => startMoving(event, piece.instanceId)}
                   >
                     <span className="placed-line"></span>
-
-                    {piece.type === "oval" && (
-                      <span className="placed-oval"></span>
-                    )}
+                    {piece.type === "oval" && <span className="placed-oval"></span>}
 
                     <span
                       className="placed-length"
@@ -473,14 +537,8 @@ export default function TrackDesigner() {
                   }}
                 >
                   <span className="placed-line"></span>
-
-                  {dragPreview.type === "oval" && (
-                    <span className="placed-oval"></span>
-                  )}
-
-                  <span className="placed-length">
-                    {formatLength(dragPreview.length)}
-                  </span>
+                  {dragPreview.type === "oval" && <span className="placed-oval"></span>}
+                  <span className="placed-length">{formatLength(dragPreview.length)}</span>
                 </div>
               )}
 
