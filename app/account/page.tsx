@@ -1,6 +1,5 @@
 "use client";
 
-import Header from "@/components/Header";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
@@ -21,7 +20,6 @@ export default function AccountPage() {
 
   return (
     <main>
-      <Header />
       <section className="account-page">
         {loading ? (
           <p>Loading your account...</p>
