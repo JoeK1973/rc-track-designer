@@ -183,34 +183,25 @@
   width:100%;
 }
 
-.placed-piece-wrapper .placed-length{
+.placed-length-canvas{
   position:absolute;
-  z-index:6;
+  z-index:5;
   white-space:nowrap;
-  font-weight:700;
-  font-size:.85rem;
-  line-height:1;
   pointer-events:none;
+
+  font-size:13px;
+  font-weight:800;
+  color:var(--dark);
 }
 
-/* 0° and 180° */
-.placed-piece-wrapper .placed-length.label-above{
-  left:50%;
-  top:-28px;
-  transform:translateX(-50%);
+.placed-length-canvas.label-above{
+  transform:translate(-50%, -100%);
 }
 
-/* All non-horizontal pieces on left half */
-.placed-piece-wrapper .placed-length.label-left{
-  right:calc(100% + 14px);
-  top:0;
-  transform:translateY(-50%);
+.placed-length-canvas.label-left{
+  transform:translate(-100%, -50%);
 }
 
-/* All non-horizontal pieces on right half */
-.placed-piece-wrapper .placed-length.label-right{
-  left:calc(100% + 14px);
-  top:0;
-  transform:translateY(-50%);
+.placed-length-canvas.label-right{
+  transform:translate(0, -50%);
 }
-
