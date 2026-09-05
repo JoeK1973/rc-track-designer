@@ -22,6 +22,16 @@ type DragPreview = Piece & { x: number; y: number };
 
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
+function isHorizontal(rotation: number) {
+  const normalised = normaliseRotation(rotation);
+  return normalised === 0 || normalised === 180;
+}
+
+function labelPosition(piece: { x: number; rotation?: number }) {
+  if (piece.rotation === undefined || isHorizontal(piece.rotation)) return "above";
+  return piece.x < 50 ? "left" : "right";
+}
+
 export default function TrackDesigner() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
@@ -125,9 +135,7 @@ export default function TrackDesigner() {
       clientX > rect.right ||
       clientY < rect.top ||
       clientY > rect.bottom
-    ) {
-      return null;
-    }
+    ) return null;
 
     return {
       x: Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)),
@@ -183,15 +191,22 @@ export default function TrackDesigner() {
       Math.min(availableLengths.length - 1, safeIndex + direction)
     );
 
-    const nextLength = availableLengths[nextIndex];
-
     setPlacedPieces((current) =>
       current.map((piece) =>
         piece.instanceId === selectedPieceId
-          ? { ...piece, length: nextLength }
+          ? { ...piece, length: availableLengths[nextIndex] }
           : piece
       )
     );
+  }
+
+  function deleteSelected() {
+    if (!selectedPieceId) return;
+
+    setPlacedPieces((current) =>
+      current.filter((piece) => piece.instanceId !== selectedPieceId)
+    );
+    setSelectedPieceId(null);
   }
 
   useEffect(() => {
@@ -200,7 +215,6 @@ export default function TrackDesigner() {
 
       if (movingId) {
         const point = pointToCanvas(event.clientX, event.clientY);
-
         if (point) {
           setPlacedPieces((current) =>
             current.map((piece) =>
@@ -282,24 +296,15 @@ export default function TrackDesigner() {
               <h2>Track settings</h2>
               <p>Set the physical size of the racing area and where the rostrum is located.</p>
             </div>
-
-            <button onClick={() => setSettingsOpen(false)} aria-label="Close settings">
-              ×
-            </button>
+            <button onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button>
           </div>
 
           <div className="settings-fields">
             <label>
               Track length
               <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="0.1"
-                  value={trackLength}
-                  onChange={(e) => setTrackLength(Number(e.target.value))}
-                />
+                <input type="number" min="1" max="50" step="0.1" value={trackLength}
+                  onChange={(e) => setTrackLength(Number(e.target.value))} />
                 <span>m</span>
               </div>
             </label>
@@ -307,34 +312,22 @@ export default function TrackDesigner() {
             <label>
               Track width
               <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="0.1"
-                  value={trackWidth}
-                  onChange={(e) => setTrackWidth(Number(e.target.value))}
-                />
+                <input type="number" min="1" max="50" step="0.1" value={trackWidth}
+                  onChange={(e) => setTrackWidth(Number(e.target.value))} />
                 <span>m</span>
               </div>
             </label>
 
             <fieldset className="rostrum-picker">
               <legend>Rostrum position</legend>
-
               <div className="rostrum-options">
-                {(["top", "bottom", "left", "right"] as RostrumPosition[]).map(
-                  (position) => (
-                    <button
-                      type="button"
-                      key={position}
-                      className={rostrum === position ? "active" : ""}
-                      onClick={() => setRostrum(position)}
-                    >
-                      {position}
-                    </button>
-                  )
-                )}
+                {(["top", "bottom", "left", "right"] as RostrumPosition[]).map((position) => (
+                  <button type="button" key={position}
+                    className={rostrum === position ? "active" : ""}
+                    onClick={() => setRostrum(position)}>
+                    {position}
+                  </button>
+                ))}
               </div>
             </fieldset>
           </div>
@@ -348,49 +341,36 @@ export default function TrackDesigner() {
             <h2>Available pieces</h2>
           </div>
 
-          {!user && !loading && (
-            <p className="designer-note">Log in to load your saved club track sets.</p>
-          )}
-
+          {!user && !loading && <p className="designer-note">Log in to load your saved club track sets.</p>}
           {loading && <p className="designer-note">Loading track sets...</p>}
 
           {user && !loading && trackSets.length === 0 && (
-            <p className="designer-note">
-              You have no saved track sets yet. Create one first, then return here.
-            </p>
+            <p className="designer-note">You have no saved track sets yet. Create one first, then return here.</p>
           )}
 
           {user && trackSets.length > 0 && (
             <>
               <label className="track-set-select">
                 Track set
-                <select
-                  value={selectedSetId}
+                <select value={selectedSetId}
                   onChange={(e) => {
                     setSelectedSetId(e.target.value);
                     setSelectedPieceId(null);
-                  }}
-                >
+                  }}>
                   {trackSets.map((set) => (
-                    <option key={set.id} value={set.id}>
-                      {set.name}
-                    </option>
+                    <option key={set.id} value={set.id}>{set.name}</option>
                   ))}
                 </select>
               </label>
 
               <div className="designer-piece-list">
                 {selectedSet?.pieces.map((piece) => (
-                  <button
-                    className="designer-piece-card draggable-piece"
-                    key={piece.id}
-                    onPointerDown={(e) => startPaletteDrag(e, piece)}
-                  >
+                  <button className="designer-piece-card draggable-piece" key={piece.id}
+                    onPointerDown={(e) => startPaletteDrag(e, piece)}>
                     <div className={`designer-piece-graphic ${piece.type}`}>
                       <span className="piece-line"></span>
                       {piece.type === "oval" && <span className="piece-oval"></span>}
                     </div>
-
                     <div>
                       <strong>{formatLength(piece.length)}</strong>
                       <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
@@ -404,8 +384,8 @@ export default function TrackDesigner() {
           {error && <p className="designer-error">{error}</p>}
 
           <div className="designer-phase-note">
-            <strong>Phase 4.4</strong>
-            <span>Resize a selected piece using only lengths from this track set.</span>
+            <strong>Phase 4.5</strong>
+            <span>Length labels intelligently position around each piece, and selected pieces can be deleted.</span>
           </div>
         </aside>
 
@@ -415,7 +395,6 @@ export default function TrackDesigner() {
               <h2>Editable track area</h2>
               <p>{safeLength}m × {safeWidth}m · 1m grid</p>
             </div>
-
             <span className="placed-count">{placedPieces.length} placed</span>
           </div>
 
@@ -423,53 +402,38 @@ export default function TrackDesigner() {
             <div className="piece-controls">
               <div className="piece-controls-info">
                 <strong>
-                  {selectedPiece.type === "straight" ? "Straight" : "Oval end"} ·{" "}
-                  {formatLength(selectedPiece.length)}
+                  {selectedPiece.type === "straight" ? "Straight" : "Oval end"} · {formatLength(selectedPiece.length)}
                 </strong>
-                <span>
-                  Rotation: {selectedPiece.rotation}° ·{" "}
-                  {availableLengths.length} available lengths
-                </span>
+                <span>Rotation: {selectedPiece.rotation}° · {availableLengths.length} available lengths</span>
               </div>
 
               <div className="piece-edit-buttons">
                 <div className="length-buttons">
-                  <button
-                    type="button"
-                    onClick={() => changeSelectedLength(-1)}
-                    disabled={atSmallestLength}
-                    title="Use the next shorter available piece"
-                  >
+                  <button type="button" onClick={() => changeSelectedLength(-1)}
+                    disabled={atSmallestLength} title="Use the next shorter available piece">
                     − <span>Length</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => changeSelectedLength(1)}
-                    disabled={atLargestLength}
-                    title="Use the next longer available piece"
-                  >
+                  <button type="button" onClick={() => changeSelectedLength(1)}
+                    disabled={atLargestLength} title="Use the next longer available piece">
                     + <span>Length</span>
                   </button>
                 </div>
 
                 <div className="rotation-buttons">
-                  <button
-                    type="button"
-                    onClick={() => rotateSelected(-1)}
-                    title="Rotate anti-clockwise 45 degrees"
-                  >
+                  <button type="button" onClick={() => rotateSelected(-1)}
+                    title="Rotate anti-clockwise 45 degrees">
                     ↺ <span>45°</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => rotateSelected(1)}
-                    title="Rotate clockwise 45 degrees"
-                  >
+                  <button type="button" onClick={() => rotateSelected(1)}
+                    title="Rotate clockwise 45 degrees">
                     ↻ <span>45°</span>
                   </button>
                 </div>
+
+                <button type="button" className="delete-piece-button"
+                  onClick={deleteSelected} title="Delete selected piece">
+                  🗑 <span>Delete</span>
+                </button>
               </div>
             </div>
           )}
@@ -480,16 +444,12 @@ export default function TrackDesigner() {
               onPointerDown={(event) => {
                 if (event.target === event.currentTarget) setSelectedPieceId(null);
               }}
-              className={`track-canvas rostrum-${rostrum} ${
-                draggingPiece ? "is-droppable" : ""
-              }`}
-              style={
-                {
-                  "--track-columns": safeLength,
-                  "--track-rows": safeWidth,
-                  aspectRatio: `${safeLength} / ${safeWidth}`,
-                } as CSSProperties
-              }
+              className={`track-canvas rostrum-${rostrum} ${draggingPiece ? "is-droppable" : ""}`}
+              style={{
+                "--track-columns": safeLength,
+                "--track-rows": safeWidth,
+                aspectRatio: `${safeLength} / ${safeWidth}`,
+              } as CSSProperties}
             >
               <div className="rostrum-label">ROSTRUM</div>
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
@@ -497,13 +457,12 @@ export default function TrackDesigner() {
 
               {placedPieces.map((piece) => {
                 const lengthPercent = Math.min(100, (piece.length / safeLength) * 100);
+                const position = labelPosition(piece);
 
                 return (
                   <div
                     key={piece.instanceId}
-                    className={`placed-piece ${piece.type} ${
-                      selectedPieceId === piece.instanceId ? "selected" : ""
-                    }`}
+                    className={`placed-piece ${piece.type} ${selectedPieceId === piece.instanceId ? "selected" : ""}`}
                     style={{
                       left: `${piece.x}%`,
                       top: `${piece.y}%`,
@@ -516,10 +475,8 @@ export default function TrackDesigner() {
                     {piece.type === "oval" && <span className="placed-oval"></span>}
 
                     <span
-                      className="placed-length"
-                      style={{
-                        transform: `translateX(-50%) rotate(${-piece.rotation}deg)`,
-                      }}
+                      className={`placed-length label-${position}`}
+                      style={{ transform: `rotate(${-piece.rotation}deg)` }}
                     >
                       {formatLength(piece.length)}
                     </span>
@@ -534,11 +491,12 @@ export default function TrackDesigner() {
                     left: `${dragPreview.x}%`,
                     top: `${dragPreview.y}%`,
                     width: `${previewLengthPercent}%`,
+                    transform: "translate(-50%, -50%)",
                   }}
                 >
                   <span className="placed-line"></span>
                   {dragPreview.type === "oval" && <span className="placed-oval"></span>}
-                  <span className="placed-length">{formatLength(dragPreview.length)}</span>
+                  <span className="placed-length label-above">{formatLength(dragPreview.length)}</span>
                 </div>
               )}
 
