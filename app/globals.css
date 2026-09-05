@@ -10,3 +10,57 @@
 
 /* ===== PHASE 4.2.1 — LIVE DRAG PREVIEW ===== */
 .drag-preview{pointer-events:none;opacity:.55;z-index:20}.drag-preview .placed-line{box-shadow:0 0 0 2px rgba(228,80,59,.2),0 2px 8px rgba(0,0,0,.2)}.drag-preview .placed-length{color:#b43d2d}.track-canvas.is-droppable{outline:2px dashed rgba(228,80,59,.45);outline-offset:5px}.draggable-piece{user-select:none;-webkit-user-select:none}
+
+/* ===== PHASE 4.3 — PIECE SELECTION AND 45 DEGREE ROTATION ===== */
+.piece-controls{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  margin:0 0 14px;
+  padding:11px 14px;
+  border:1px solid rgba(35,47,58,.16);
+  border-radius:12px;
+  background:#f7f8f9;
+}
+.piece-controls-info{display:flex;flex-direction:column;gap:2px}
+.piece-controls-info strong{font-size:13px;color:var(--dark)}
+.piece-controls-info span{font-size:12px;color:var(--muted)}
+.rotation-buttons{display:flex;gap:8px}
+.rotation-buttons button{
+  min-width:72px;
+  height:38px;
+  border:1px solid rgba(35,47,58,.18);
+  border-radius:9px;
+  background:#fff;
+  color:var(--dark);
+  font-weight:800;
+  cursor:pointer;
+}
+.rotation-buttons button:hover{border-color:var(--accent);color:var(--accent)}
+.rotation-buttons button span{font-size:11px;margin-left:3px}
+.placed-piece{transition:box-shadow .12s ease}
+.placed-piece.selected{z-index:15}
+.placed-piece.selected .placed-line{
+  box-shadow:0 0 0 3px rgba(228,80,59,.25),0 2px 7px rgba(0,0,0,.2);
+}
+.placed-piece.selected::before,
+.placed-piece.selected::after{
+  content:"";
+  position:absolute;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--accent);
+  border:2px solid #fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.2);
+  top:50%;
+  transform:translateY(-50%);
+  z-index:3;
+}
+.placed-piece.selected::before{left:-6px}
+.placed-piece.selected::after{right:-6px}
+.placed-piece .placed-length{transform-origin:center center}
+@media (max-width:700px){
+  .piece-controls{align-items:flex-start;flex-direction:column}
+}
