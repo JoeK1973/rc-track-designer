@@ -47,6 +47,9 @@ function TrackPreview({ track }: { track: TrackDesign }) {
     ? (track.placedPieces as PreviewPiece[])
     : [];
 
+  const trackLength = Number(track.trackLength) || 12;
+  const trackWidth = Number(track.trackWidth) || 8;
+
   return (
     <div className="track-preview">
       <div
@@ -55,14 +58,15 @@ function TrackPreview({ track }: { track: TrackDesign }) {
         ROSTRUM
       </div>
 
-      <div className="track-preview-grid">
+      <div
+        className="track-preview-grid"
+        style={{
+          aspectRatio: `${trackLength} / ${trackWidth}`,
+        }}
+      >
         {pieces.map((piece) => {
-          const horizontal =
-            Math.abs(((piece.rotation % 180) + 180) % 180) < 0.001;
-
-          const pieceLength = horizontal
-            ? `${Math.min(100, (piece.length / track.trackLength) * 100)}%`
-            : `${Math.min(100, (piece.length / track.trackWidth) * 100)}%`;
+          const pieceLengthPercent =
+            (piece.length / trackLength) * 100;
 
           return (
             <div
@@ -73,9 +77,9 @@ function TrackPreview({ track }: { track: TrackDesign }) {
                   : ""
               }`}
               style={{
-                left: `${piece.x}%`,
-                top: `${piece.y}%`,
-                width: pieceLength,
+                left: `${(piece.x / trackLength) * 100}%`,
+                top: `${(piece.y / trackWidth) * 100}%`,
+                width: `${pieceLengthPercent}%`,
                 transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
               }}
             >
