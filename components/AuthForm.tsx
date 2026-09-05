@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
+type AuthFormProps = {
+  mode: "login" | "register";
+};
+
+export default function AuthForm({ mode }: AuthFormProps) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const isLogin = mode === "login";
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setLoading(true);
+
+    try {
+      if (isLogin) {
+        await signInWithEmailAndPassword(auth, email, password);
+      } else {
+        await createUserWithEmailAndPassword(auth, email, password);
+      }
+
+      router.push("/account");
+    } catch (error) {
+      if (error instanceof Error) {
+        setErrorMessage(error.message.replace("Firebase: ", ""));
+      } else {
+        setErrorMessage("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <label>
+        Email address
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="you@example.com"
+          required
+        />
+      </label>
+
+      <label>
+        Password
+        <input
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder={isLogin ? "Your password" : "At least 6 characters"}
+          minLength={6}
+          required
+        />
+      </label>
+
+      {errorMessage && (
+        <div className="auth-error" role="alert">
+          {errorMessage}
+        </div>
+      )}
+
+      <button className="primary-button auth-submit" disabled={loading}>
+        {loading
+          ? "Please wait..."
+          : isLogin
+            ? "Login"
+            : "Create account"}
+      </button>
+
+      <p className="auth-switch">
+        {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
+        <Link href={isLogin ? "/register" : "/login"}>
+          {isLogin ? "Register" : "Login"}
+        </Link>
+      </p>
+    </form>
+  );
+}
