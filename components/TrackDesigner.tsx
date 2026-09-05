@@ -474,12 +474,17 @@ export default function TrackDesigner() {
                     <span className="placed-line"></span>
                     {piece.type === "oval" && <span className="placed-oval"></span>}
 
-                    <span
-                      className={`placed-length label-${position}`}
-                      style={{ transform: `rotate(${-piece.rotation}deg)` }}
-                    >
-                      {formatLength(piece.length)}
-                    </span>
+<span
+  className={`placed-length label-${position}`}
+  style={{
+    transform:
+      position === "above"
+        ? `translateX(-50%) rotate(${-piece.rotation}deg)`
+        : `translateY(-50%) rotate(${-piece.rotation}deg)`,
+  }}
+>
+  {formatLength(piece.length)}
+</span>
                   </div>
                 );
               })}
