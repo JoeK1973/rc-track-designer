@@ -1,10 +1,8 @@
-import Header from "@/components/Header";
 import TrackSetManager from "@/components/TrackSetManager";
 
 export default function TrackSetsPage() {
   return (
     <main>
-      <Header />
       <section className="track-sets-page">
         <div className="page-heading">
           <p className="eyebrow">CLUB INVENTORY</p>
