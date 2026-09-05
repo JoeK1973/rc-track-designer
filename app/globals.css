@@ -168,4 +168,48 @@
   .delete-piece-button{width:100%}
 }
 
+/* ===== PHASE 4.5 LABEL POSITIONING FIX ===== */
+
+.placed-piece-wrapper{
+  position:absolute;
+  height:0;
+  z-index:4;
+}
+
+.placed-piece-wrapper .placed-piece{
+  position:absolute;
+  left:0;
+  top:0;
+}
+
+.placed-piece-wrapper .placed-length{
+  position:absolute;
+  z-index:6;
+  white-space:nowrap;
+  font-weight:700;
+  font-size:.85rem;
+  line-height:1;
+  pointer-events:none;
+}
+
+/* 0° and 180° */
+.placed-piece-wrapper .placed-length.label-above{
+  left:50%;
+  top:-28px;
+  transform:translateX(-50%);
+}
+
+/* All non-horizontal pieces on left half */
+.placed-piece-wrapper .placed-length.label-left{
+  right:calc(100% + 14px);
+  top:0;
+  transform:translateY(-50%);
+}
+
+/* All non-horizontal pieces on right half */
+.placed-piece-wrapper .placed-length.label-right{
+  left:calc(100% + 14px);
+  top:0;
+  transform:translateY(-50%);
+}
 
