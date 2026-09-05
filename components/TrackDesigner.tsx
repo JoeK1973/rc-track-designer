@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  where,
+} from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
@@ -48,6 +55,10 @@ export default function TrackDesigner() {
   const [movingId, setMovingId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+  
+  const [designName, setDesignName] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -209,6 +220,49 @@ export default function TrackDesigner() {
     setSelectedPieceId(null);
   }
 
+  async function saveTrackDesign() {
+  if (!user) {
+    setSaveMessage("Please log in before saving a track design.");
+    return;
+  }
+
+  const trimmedName = designName.trim();
+
+  if (!trimmedName) {
+    setSaveMessage("Please enter a name for your track design.");
+    return;
+  }
+
+  if (!selectedSetId) {
+    setSaveMessage("Please select a track set before saving.");
+    return;
+  }
+
+  setSaving(true);
+  setSaveMessage("");
+
+  try {
+    await addDoc(collection(db, "trackDesigns"), {
+      ownerId: user.uid,
+      name: trimmedName,
+      trackLength: safeLength,
+      trackWidth: safeWidth,
+      rostrum,
+      trackSetId: selectedSetId,
+      placedPieces,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    setSaveMessage("Track design saved successfully.");
+  } catch (saveError) {
+    console.error(saveError);
+    setSaveMessage("Unable to save the track design. Please try again.");
+  } finally {
+    setSaving(false);
+  }
+}
+
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
@@ -275,19 +329,47 @@ export default function TrackDesigner() {
 
   return (
     <div className="designer-shell">
-      <div className="designer-toolbar">
-        <div>
-          <p className="eyebrow">NEW TRACK DESIGN</p>
-          <h1>Track Designer</h1>
-        </div>
+<div className="designer-toolbar">
+  <div>
+    <p className="eyebrow">NEW TRACK DESIGN</p>
+    <h1>Track Designer</h1>
+  </div>
 
-        <button
-          className="designer-settings-toggle"
-          onClick={() => setSettingsOpen((open) => !open)}
-        >
-          ⚙ Settings
-        </button>
-      </div>
+  <div className="designer-toolbar-actions">
+    <input
+      className="design-name-input"
+      type="text"
+      placeholder="Name this track design"
+      value={designName}
+      onChange={(event) => {
+        setDesignName(event.target.value);
+        setSaveMessage("");
+      }}
+    />
+
+    <button
+      className="save-design-button"
+      type="button"
+      onClick={saveTrackDesign}
+      disabled={saving}
+    >
+      {saving ? "Saving..." : "Save Track"}
+    </button>
+
+    <button
+      className="designer-settings-toggle"
+      onClick={() => setSettingsOpen((open) => !open)}
+    >
+      ⚙ Settings
+    </button>
+  </div>
+</div>
+
+{saveMessage && (
+  <p className="save-design-message">
+    {saveMessage}
+  </p>
+)}
 
       {settingsOpen && (
         <section className="designer-settings-panel">
