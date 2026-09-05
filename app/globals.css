@@ -468,12 +468,17 @@
 }
 
 .track-preview-grid {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 50%;
 
-  width: min(calc(100% - 28px), calc((100% - 28px) * var(--track-aspect-ratio)));
-  height: min(calc(100% - 28px), calc((100% - 28px) / var(--track-aspect-ratio)));
+  height: calc(100% - 28px);
+  width: auto;
+  max-width: calc(100% - 28px);
 
   aspect-ratio: var(--track-aspect-ratio);
+
+  transform: translate(-50%, -50%);
 
   overflow: hidden;
   border-radius: 8px;
