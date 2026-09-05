@@ -201,9 +201,14 @@ export default function TracksPage() {
                 </div>
               </div>
 
-              <div className="saved-track-card-footer">
-                <span>Ready to edit in the next phase</span>
-              </div>
+<div className="saved-track-card-footer">
+  <Link
+    href={`/designer?track=${track.id}`}
+    className="saved-track-open-button"
+  >
+    Open track
+  </Link>
+</div>
             </article>
           ))}
         </div>
