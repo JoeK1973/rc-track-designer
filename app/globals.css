@@ -456,7 +456,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 16px;
+  width: 118px;
   border: none;
   border-radius: 8px;
   background: var(--accent);
