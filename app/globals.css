@@ -138,29 +138,25 @@
   transform-origin:center center;
   pointer-events:none;
 }
+
+/* Horizontal pieces: label above */
 .placed-piece .placed-length.label-above{
   left:50%;
   top:-24px;
+  translate:-50% 0;
 }
+
+/* Vertical and diagonal pieces on the left half */
 .placed-piece .placed-length.label-left{
   left:-14px;
   top:50%;
-  transform-origin:center center;
+  translate:-100% -50%;
 }
+
+/* Vertical and diagonal pieces on the right half */
 .placed-piece .placed-length.label-right{
   left:calc(100% + 14px);
   top:50%;
-  transform-origin:center center;
-}
-
-/* Keep label anchors stable while the parent line rotates */
-.placed-piece .placed-length.label-above{
-  translate:-50% 0;
-}
-.placed-piece .placed-length.label-left{
-  translate:-100% -50%;
-}
-.placed-piece .placed-length.label-right{
   translate:0 -50%;
 }
 
