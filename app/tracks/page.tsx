@@ -74,13 +74,16 @@ export default function TracksPage() {
           setTracks(savedTracks);
           setLoading(false);
         },
-        (snapshotError) => {
-          console.error(snapshotError);
-          setError(
-            "Unable to load your saved tracks. Firestore may need an index for this query."
-          );
-          setLoading(false);
-        }
+(snapshotError) => {
+  console.error(snapshotError);
+
+  setError(
+    snapshotError.message ||
+      "Unable to load your saved tracks."
+  );
+
+  setLoading(false);
+}
       );
     });
 
