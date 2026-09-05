@@ -451,7 +451,8 @@
 }
 
 .saved-track-delete-button {
-  display: flex;
+  display: inline-flex;
+  margin-left: 8px;
   align-items: center;
   justify-content: center;
   gap: 6px;
