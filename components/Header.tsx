@@ -30,6 +30,7 @@ export default function Header() {
       </Link>
 
       <nav className="header-actions">
+        <Link href="/track-sets" className="nav-button">Track Sets</Link>
         <Link href="/account" className="nav-button">My Tracks</Link>
 
         <button className="nav-button settings-button" aria-label="Settings">
