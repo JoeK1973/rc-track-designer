@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
 } from "firebase/auth";
@@ -20,6 +21,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   const isLogin = mode === "login";
@@ -69,6 +71,37 @@ export default function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
+  async function handlePasswordReset() {
+  setErrorMessage("");
+  setResetMessage("");
+
+  if (!email.trim()) {
+    setErrorMessage(
+      "Enter your email address first, then click Forgot password."
+    );
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    await sendPasswordResetEmail(auth, email.trim());
+
+    setResetMessage(
+      "Password reset email sent. Please check your inbox."
+    );
+  } catch (error) {
+    if (error instanceof Error) {
+      setErrorMessage(error.message.replace("Firebase: ", ""));
+    } else {
+      setErrorMessage(
+        "Unable to send the password reset email. Please try again."
+      );
+    }
+  } finally {
+    setLoading(false);
+  }
+}
   
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
@@ -95,11 +128,28 @@ export default function AuthForm({ mode }: AuthFormProps) {
         />
       </label>
 
+      {isLogin && (
+  <button
+    type="button"
+    className="forgot-password-button"
+    onClick={handlePasswordReset}
+    disabled={loading}
+  >
+    Forgot password?
+  </button>
+)}
+
       {errorMessage && (
         <div className="auth-error" role="alert">
           {errorMessage}
         </div>
       )}
+
+      {resetMessage && (
+  <div className="auth-success" role="status">
+    {resetMessage}
+  </div>
+)}
 
       <button className="primary-button auth-submit" disabled={loading}>
         {loading
