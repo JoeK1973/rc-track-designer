@@ -449,3 +449,98 @@
   transform:translateY(-1px);
   opacity:.92;
 }
+
+/* =========================================
+   SAVED TRACK MINI PREVIEW
+   ========================================= */
+
+.track-preview {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: #181818;
+}
+
+.track-preview-grid {
+  position: absolute;
+  inset: 14px;
+  overflow: hidden;
+  border-radius: 8px;
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px
+    );
+  background-size: 20px 20px;
+}
+
+.track-preview-piece {
+  position: absolute;
+  height: 4px;
+  transform-origin: center center;
+  pointer-events: none;
+}
+
+.track-preview-piece-line {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.track-preview-piece-oval-end {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: #181818;
+}
+
+.track-preview-rostrum {
+  position: absolute;
+  z-index: 2;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.track-preview-rostrum-top {
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.track-preview-rostrum-bottom {
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.track-preview-rostrum-left {
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+.track-preview-rostrum-right {
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%) rotate(90deg);
+}
