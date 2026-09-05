@@ -114,3 +114,62 @@
   .length-buttons{padding-right:0;border-right:0}
 }
 
+/* ===== PHASE 4.5 — INTELLIGENT LABEL POSITIONING + DELETE ===== */
+.delete-piece-button{
+  min-width:92px;
+  height:38px;
+  border:1px solid rgba(180,50,45,.28);
+  border-radius:9px;
+  background:#fff;
+  color:#b4322d;
+  font-weight:800;
+  cursor:pointer;
+}
+.delete-piece-button:hover{
+  background:#fff3f2;
+  border-color:#b4322d;
+}
+.delete-piece-button span{font-size:11px;margin-left:3px}
+
+.placed-piece .placed-length{
+  position:absolute;
+  z-index:5;
+  white-space:nowrap;
+  transform-origin:center center;
+  pointer-events:none;
+}
+.placed-piece .placed-length.label-above{
+  left:50%;
+  top:-24px;
+}
+.placed-piece .placed-length.label-left{
+  left:-14px;
+  top:50%;
+  transform-origin:center center;
+}
+.placed-piece .placed-length.label-right{
+  left:calc(100% + 14px);
+  top:50%;
+  transform-origin:center center;
+}
+
+/* Keep label anchors stable while the parent line rotates */
+.placed-piece .placed-length.label-above{
+  translate:-50% 0;
+}
+.placed-piece .placed-length.label-left{
+  translate:-100% -50%;
+}
+.placed-piece .placed-length.label-right{
+  translate:0 -50%;
+}
+
+@media (max-width:900px){
+  .piece-edit-buttons{justify-content:flex-start}
+  .delete-piece-button{min-width:80px}
+}
+@media (max-width:560px){
+  .delete-piece-button{width:100%}
+}
+
+
