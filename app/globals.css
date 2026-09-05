@@ -466,7 +466,10 @@
 
 .track-preview-grid {
   position: absolute;
-  inset: 14px;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
   overflow: hidden;
   border-radius: 8px;
   background-image:
