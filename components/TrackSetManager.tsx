@@ -1,7 +1,16 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, where } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  where,
+} from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
@@ -18,6 +27,7 @@ type TrackSet = {
   name: string;
   pieces: TrackPiece[];
   ownerId: string;
+  createdAt?: { seconds?: number } | null;
 };
 
 export default function TrackSetManager() {
@@ -32,8 +42,15 @@ export default function TrackSetManager() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    let unsubscribeSets: (() => void) | undefined;
+
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+
+      if (unsubscribeSets) {
+        unsubscribeSets();
+        unsubscribeSets = undefined;
+      }
 
       if (!currentUser) {
         setTrackSets([]);
@@ -41,34 +58,42 @@ export default function TrackSetManager() {
         return;
       }
 
-      const q = query(
+      setLoading(true);
+
+      const trackSetsQuery = query(
         collection(db, "trackSets"),
-        where("ownerId", "==", currentUser.uid),
-        orderBy("createdAt", "desc")
+        where("ownerId", "==", currentUser.uid)
       );
 
-      const unsubscribeSets = onSnapshot(
-        q,
+      unsubscribeSets = onSnapshot(
+        trackSetsQuery,
         (snapshot) => {
-          setTrackSets(
-            snapshot.docs.map((item) => ({
-              id: item.id,
-              ...(item.data() as Omit<TrackSet, "id">),
-            }))
-          );
+          const sets = snapshot.docs.map((item) => ({
+            id: item.id,
+            ...(item.data() as Omit<TrackSet, "id">),
+          }));
+
+          sets.sort((a, b) => {
+            const aTime = a.createdAt?.seconds ?? 0;
+            const bTime = b.createdAt?.seconds ?? 0;
+            return bTime - aTime;
+          });
+
+          setTrackSets(sets);
           setLoading(false);
         },
         (error) => {
-          console.error(error);
-          setMessage("Unable to load your track sets.");
+          console.error("Track set loading error:", error);
+          setMessage(`Unable to load your track sets: ${error.message}`);
           setLoading(false);
         }
       );
-
-      return unsubscribeSets;
     });
 
-    return () => unsubscribeAuth();
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeSets) unsubscribeSets();
+    };
   }, []);
 
   function addPiece() {
@@ -132,7 +157,11 @@ export default function TrackSetManager() {
       setMessage("Track set saved.");
     } catch (error) {
       console.error(error);
-      setMessage("Unable to save the track set. Please try again.");
+      setMessage(
+        error instanceof Error
+          ? `Unable to save the track set: ${error.message}`
+          : "Unable to save the track set. Please try again."
+      );
     } finally {
       setSaving(false);
     }
@@ -145,7 +174,11 @@ export default function TrackSetManager() {
       await deleteDoc(doc(db, "trackSets", id));
     } catch (error) {
       console.error(error);
-      setMessage("Unable to delete the track set.");
+      setMessage(
+        error instanceof Error
+          ? `Unable to delete the track set: ${error.message}`
+          : "Unable to delete the track set."
+      );
     }
   }
 
@@ -216,9 +249,7 @@ export default function TrackSetManager() {
                   </span>
                   <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
                   <strong>{formatLength(piece.length)}</strong>
-                  <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">
-                    ×
-                  </button>
+                  <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">×</button>
                 </div>
               ))}
             </div>
