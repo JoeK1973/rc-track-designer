@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import {
+  onAuthStateChanged,
+  sendEmailVerification,
+  type User,
+} from "firebase/auth";
 import {
   collection,
   deleteDoc,
@@ -141,9 +145,19 @@ export default function AccountPage() {
   const [tracks, setTracks] = useState<TrackDesign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  
   const [deletingTrackId, setDeletingTrackId] =
     useState<string | null>(null);
 
+const [verificationMessage, setVerificationMessage] =
+  useState("");
+
+const [verificationError, setVerificationError] =
+  useState("");
+
+const [sendingVerification, setSendingVerification] =
+  useState(false);
+  
   useEffect(() => {
     let unsubscribeTracks: (() => void) | undefined;
 
@@ -248,6 +262,30 @@ export default function AccountPage() {
     }
   }
 
+async function resendVerificationEmail() {
+  if (!user) return;
+
+  setVerificationMessage("");
+  setVerificationError("");
+  setSendingVerification(true);
+
+  try {
+    await sendEmailVerification(user);
+
+    setVerificationMessage(
+      "Verification email sent. Please check your inbox."
+    );
+  } catch (verificationError) {
+    console.error(verificationError);
+
+    setVerificationError(
+      "Unable to send the verification email. Please try again."
+    );
+  } finally {
+    setSendingVerification(false);
+  }
+}
+  
   if (!loading && !user) {
     return (
       <main className="tracks-page">
@@ -293,6 +331,43 @@ export default function AccountPage() {
               Signed in as <strong>{user.email}</strong>
             </p>
           )}
+
+        {user && !user.emailVerified && (
+  <div className="verification-banner">
+    <div>
+      <strong>Verify your email address</strong>
+
+      <p>
+        Please check your inbox and click the verification
+        link to confirm your email address.
+      </p>
+
+      {verificationMessage && (
+        <p className="verification-success">
+          {verificationMessage}
+        </p>
+      )}
+
+      {verificationError && (
+        <p className="verification-error">
+          {verificationError}
+        </p>
+      )}
+    </div>
+
+    <button
+      type="button"
+      className="verification-button"
+      onClick={resendVerificationEmail}
+      disabled={sendingVerification}
+    >
+      {sendingVerification
+        ? "Sending..."
+        : "Resend email"}
+    </button>
+  </div>
+)}
+          
         </div>
 
         <Link
