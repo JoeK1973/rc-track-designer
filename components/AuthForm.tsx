@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   signInWithEmailAndPassword,
+  signInWithPopup,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
@@ -46,6 +48,28 @@ export default function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setErrorMessage("");
+    setLoading(true);
+
+    try {
+      const provider = new GoogleAuthProvider();
+
+      await signInWithPopup(auth, provider);
+
+      router.push("/account");
+    } catch (error) {
+      if (error instanceof Error) {
+        setErrorMessage(error.message.replace("Firebase: ", ""));
+      } else {
+        setErrorMessage("Unable to sign in with Google. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
       <label>
@@ -83,6 +107,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
           : isLogin
             ? "Login"
             : "Create account"}
+      </button>
+
+            <button
+        type="button"
+        className="secondary-button auth-submit"
+        onClick={handleGoogleSignIn}
+        disabled={loading}
+      >
+        Continue with Google
       </button>
 
       <p className="auth-switch">
