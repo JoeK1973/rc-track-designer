@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -32,13 +33,26 @@ export default function AuthForm({ mode }: AuthFormProps) {
     setLoading(true);
 
     try {
-      if (isLogin) {
-        await signInWithEmailAndPassword(auth, email, password);
-      } else {
-        await createUserWithEmailAndPassword(auth, email, password);
-      }
+if (isLogin) {
+  await signInWithEmailAndPassword(
+    auth,
+    email,
+    password
+  );
+} else {
+  const userCredential =
+    await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
 
-      router.push("/account");
+  await sendEmailVerification(
+    userCredential.user
+  );
+}
+
+router.push("/account");
     } catch (error) {
       if (error instanceof Error) {
         setErrorMessage(error.message.replace("Firebase: ", ""));
