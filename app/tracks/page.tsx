@@ -65,8 +65,8 @@ function TrackPreview({ track }: { track: TrackDesign }) {
         }}
       >
         {pieces.map((piece) => {
-          const pieceLengthPercent =
-            (piece.length / trackLength) * 100;
+const pieceLengthPercent =
+  (piece.length / trackLength) * 100;
 
           return (
             <div
@@ -77,8 +77,8 @@ function TrackPreview({ track }: { track: TrackDesign }) {
                   : ""
               }`}
               style={{
-                left: `${(piece.x / trackLength) * 100}%`,
-                top: `${(piece.y / trackWidth) * 100}%`,
+left: `${piece.x}%`,
+top: `${piece.y}%`,
                 width: `${pieceLengthPercent}%`,
                 transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
               }}
