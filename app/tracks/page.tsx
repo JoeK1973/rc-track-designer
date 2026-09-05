@@ -16,6 +16,15 @@ import {
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 
+type PreviewPiece = {
+  instanceId: string;
+  type: "straight" | "oval";
+  length: number;
+  rotation: number;
+  x: number;
+  y: number;
+};
+
 type TrackDesign = {
   id: string;
   name: string;
@@ -32,6 +41,56 @@ type TrackDesign = {
     toDate?: () => Date;
   };
 };
+
+function TrackPreview({ track }: { track: TrackDesign }) {
+  const pieces = Array.isArray(track.placedPieces)
+    ? (track.placedPieces as PreviewPiece[])
+    : [];
+
+  return (
+    <div className="track-preview">
+      <div
+        className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
+      >
+        ROSTRUM
+      </div>
+
+      <div className="track-preview-grid">
+        {pieces.map((piece) => {
+          const horizontal =
+            Math.abs(((piece.rotation % 180) + 180) % 180) < 0.001;
+
+          const pieceLength = horizontal
+            ? `${Math.min(100, (piece.length / track.trackLength) * 100)}%`
+            : `${Math.min(100, (piece.length / track.trackWidth) * 100)}%`;
+
+          return (
+            <div
+              key={piece.instanceId}
+              className={`track-preview-piece ${
+                piece.type === "oval"
+                  ? "track-preview-piece-oval"
+                  : ""
+              }`}
+              style={{
+                left: `${piece.x}%`,
+                top: `${piece.y}%`,
+                width: pieceLength,
+                transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
+              }}
+            >
+              <div className="track-preview-piece-line" />
+
+              {piece.type === "oval" && (
+                <div className="track-preview-piece-oval-end" />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function TracksPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -194,6 +253,7 @@ export default function TracksPage() {
         <div className="saved-tracks-grid">
           {tracks.map((track) => (
             <article className="saved-track-card" key={track.id}>
+            <TrackPreview track={track} />  
               <div className="saved-track-card-header">
                 <div>
                   <h2>{track.name}</h2>
