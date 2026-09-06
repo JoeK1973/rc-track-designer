@@ -61,11 +61,12 @@ export default function TrackDesigner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([]);
-  const [draggingPiece, setDraggingPiece] = useState<Piece | null>(null);
-  const [movingId, setMovingId] = useState<string | null>(null);
-  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
-  const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([]);
+const [draggingPiece, setDraggingPiece] = useState<Piece | null>(null);
+const [movingId, setMovingId] = useState<string | null>(null);
+const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+const [snapIndicator, setSnapIndicator] = useState<{ x: number; y: number } | null>(null);
+const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -388,18 +389,106 @@ function snapPiecePosition(
   };
 }
 
-  function updateDragPreview(clientX: number, clientY: number) {
-    if (!draggingPiece) return;
-    const point = pointToCanvas(clientX, clientY);
-    setDragPreview(point ? { ...draggingPiece, ...point } : null);
+function findSnapTarget(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  otherPieces: PlacedPiece[]
+): CanvasPoint | null {
+  const SNAP_DISTANCE_METRES = 0.35;
+
+  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
+
+  let closest:
+    | {
+        distance: number;
+        targetEndpoint: CanvasPoint;
+      }
+    | null = null;
+
+  for (const otherPiece of otherPieces) {
+    const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
+
+    const targets = [otherStart, otherEnd];
+
+    for (const targetEndpoint of targets) {
+      const startDistance = distanceBetween(
+        pieceStart,
+        targetEndpoint
+      );
+
+      if (
+        startDistance <= SNAP_DISTANCE_METRES &&
+        (!closest || startDistance < closest.distance)
+      ) {
+        closest = {
+          distance: startDistance,
+          targetEndpoint,
+        };
+      }
+
+      const endDistance = distanceBetween(
+        pieceEnd,
+        targetEndpoint
+      );
+
+      if (
+        endDistance <= SNAP_DISTANCE_METRES &&
+        (!closest || endDistance < closest.distance)
+      ) {
+        closest = {
+          distance: endDistance,
+          targetEndpoint,
+        };
+      }
+    }
   }
 
-  function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
-    event.preventDefault();
-    setSelectedPieceId(null);
-    setDraggingPiece(piece);
+  return closest?.targetEndpoint ?? null;
+}
+  
+function updateDragPreview(clientX: number, clientY: number) {
+  if (!draggingPiece) return;
+
+  const point = pointToCanvas(clientX, clientY);
+
+  if (!point) {
     setDragPreview(null);
+    setSnapIndicator(null);
+    return;
   }
+
+  const candidate: PlacedPiece = {
+    ...draggingPiece,
+    instanceId: "preview",
+    rotation: 0,
+    ...point,
+  };
+
+  const snappedPosition = snapPiecePosition(
+    candidate,
+    placedPieces
+  );
+
+  const snappedPiece: DragPreview = {
+    ...draggingPiece,
+    ...snappedPosition,
+  };
+
+  const snapTarget = findSnapTarget(
+    snappedPiece,
+    placedPieces
+  );
+
+  setDragPreview(snappedPiece);
+  setSnapIndicator(snapTarget);
+}
+
+function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
+  event.preventDefault();
+  setSelectedPieceId(null);
+  setDraggingPiece(piece);
+  setDragPreview(null);
+  setSnapIndicator(null);
+}
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
     event.stopPropagation();
@@ -592,9 +681,10 @@ if (draggingPiece && point) {
   setSelectedPieceId(instanceId);
 }
 
-      setDraggingPiece(null);
-      setMovingId(null);
-      setDragPreview(null);
+setDraggingPiece(null);
+setMovingId(null);
+setDragPreview(null);
+setSnapIndicator(null);
     }
 
     window.addEventListener("pointermove", handlePointerMove);
@@ -604,7 +694,7 @@ if (draggingPiece && point) {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [draggingPiece, movingId]);
+}, [draggingPiece, movingId, placedPieces]);
 
   const previewLengthPercent = dragPreview
     ? Math.min(100, (dragPreview.length / safeLength) * 100)
