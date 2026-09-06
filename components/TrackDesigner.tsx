@@ -300,66 +300,69 @@ function snapPiecePosition(
   otherPieces: PlacedPiece[]
 ) {
   const SNAP_DISTANCE_METRES = 0.35;
+  const SNAP_ANGLE = 45;
 
-  const SNAP_ROTATIONS = [
-    0,
-    45,
-    90,
-    135,
-    180,
-    225,
-    270,
-    315,
-  ];
+  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
 
   let closest:
     | {
-        rotation: number;
+        distance: number;
         movingEndpoint: CanvasPoint;
         targetEndpoint: CanvasPoint;
-        distance: number;
+        targetRotation: number;
+        movingIsStart: boolean;
+        targetIsStart: boolean;
       }
     | null = null;
 
-  for (const rotation of SNAP_ROTATIONS) {
-    const candidate = {
-      ...piece,
-      rotation,
-    };
+  for (const otherPiece of otherPieces) {
+    const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
 
-    const [pieceStart, pieceEnd] =
-      getPieceEndpoints(candidate);
+    const endpointPairs = [
+      {
+        movingEndpoint: pieceStart,
+        targetEndpoint: otherStart,
+        movingIsStart: true,
+        targetIsStart: true,
+      },
+      {
+        movingEndpoint: pieceStart,
+        targetEndpoint: otherEnd,
+        movingIsStart: true,
+        targetIsStart: false,
+      },
+      {
+        movingEndpoint: pieceEnd,
+        targetEndpoint: otherStart,
+        movingIsStart: false,
+        targetIsStart: true,
+      },
+      {
+        movingEndpoint: pieceEnd,
+        targetEndpoint: otherEnd,
+        movingIsStart: false,
+        targetIsStart: false,
+      },
+    ];
 
-    for (const otherPiece of otherPieces) {
-      const [otherStart, otherEnd] =
-        getPieceEndpoints(otherPiece);
+    for (const pair of endpointPairs) {
+      const distance = distanceBetween(
+        pair.movingEndpoint,
+        pair.targetEndpoint
+      );
 
-      for (const movingEndpoint of [
-        pieceStart,
-        pieceEnd,
-      ]) {
-        for (const targetEndpoint of [
-          otherStart,
-          otherEnd,
-        ]) {
-          const distance = distanceBetween(
-            movingEndpoint,
-            targetEndpoint
-          );
-
-          if (
-            distance <= SNAP_DISTANCE_METRES &&
-            (!closest ||
-              distance < closest.distance)
-          ) {
-            closest = {
-              rotation,
-              movingEndpoint,
-              targetEndpoint,
-              distance,
-            };
-          }
-        }
+      if (
+        distance <= SNAP_DISTANCE_METRES &&
+        (!closest || distance < closest.distance)
+      ) {
+        closest = {
+          distance,
+          movingEndpoint: pair.movingEndpoint,
+          targetEndpoint: pair.targetEndpoint,
+          targetRotation: otherPiece.rotation,
+          movingIsStart: pair.movingIsStart,
+          targetIsStart: pair.targetIsStart,
+        };
       }
     }
   }
@@ -372,28 +375,58 @@ function snapPiecePosition(
     };
   }
 
-  const centreX =
-    (piece.x / 100) * safeLength;
+  /*
+   * Work out the direction the moving piece needs to face.
+   *
+   * Each endpoint points away from the centre of its piece.
+   * At a connection, the two endpoint directions need to point
+   * away from each other.
+   */
 
-  const centreY =
-    (piece.y / 100) * safeWidth;
+  let desiredRotation = closest.targetRotation;
 
-  const offsetX =
-    closest.targetEndpoint.x -
-    closest.movingEndpoint.x;
+  if (closest.movingIsStart === closest.targetIsStart) {
+    desiredRotation += 180;
+  }
 
-  const offsetY =
-    closest.targetEndpoint.y -
-    closest.movingEndpoint.y;
+  /*
+   * Keep the designer's 45° rotation system.
+   */
+  desiredRotation =
+    Math.round(desiredRotation / SNAP_ANGLE) * SNAP_ANGLE;
 
-  const snappedPosition = metresToCanvasPoint({
-    x: centreX + offsetX,
-    y: centreY + offsetY,
-  });
+  desiredRotation = normaliseRotation(desiredRotation);
+
+  const rotatedPiece = {
+    ...piece,
+    rotation: desiredRotation,
+  };
+
+  const [rotatedStart, rotatedEnd] = getPieceEndpoints(rotatedPiece);
+
+  const movingEndpoint = closest.movingIsStart
+    ? rotatedStart
+    : rotatedEnd;
+
+  /*
+   * Move the whole piece so the selected endpoint lands exactly
+   * on the target endpoint.
+   */
+  const centreX = (piece.x / 100) * safeLength;
+  const centreY = (piece.y / 100) * safeWidth;
+
+  const rotatedCentreX = (rotatedPiece.x / 100) * safeLength;
+  const rotatedCentreY = (rotatedPiece.y / 100) * safeWidth;
+
+  const offsetX = closest.targetEndpoint.x - movingEndpoint.x;
+  const offsetY = closest.targetEndpoint.y - movingEndpoint.y;
 
   return {
-    ...snappedPosition,
-    rotation: closest.rotation,
+    ...metresToCanvasPoint({
+      x: rotatedCentreX + offsetX,
+      y: rotatedCentreY + offsetY,
+    }),
+    rotation: desiredRotation,
   };
 }
 
