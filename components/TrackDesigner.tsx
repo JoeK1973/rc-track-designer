@@ -35,7 +35,11 @@ type PlacedPiece = Piece & {
   rotation: number;
 };
 
-type DragPreview = Piece & { x: number; y: number };
+type DragPreview = Piece & {
+  x: number;
+  y: number;
+  rotation: number;
+};
 
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
