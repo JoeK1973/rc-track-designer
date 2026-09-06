@@ -685,3 +685,5 @@
     flex-direction:column;
   }
 }
+
+.snap-indicator{position:absolute;width:24px;height:24px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:20;box-sizing:border-box;animation:snap-indicator-pulse .8s ease-in-out infinite}.snap-indicator span{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}@keyframes snap-indicator-pulse{0%,100%{transform:translate(-50%,-50%) scale(.85);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.15);opacity:1}}
