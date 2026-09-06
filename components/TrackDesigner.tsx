@@ -1010,6 +1010,18 @@ setSnapIndicator(null);
                 </div>
               )}
 
+              {snapIndicator && (
+  <div
+    className="snap-indicator"
+    style={{
+      left: `${snapIndicator.x}%`,
+      top: `${snapIndicator.y}%`,
+    }}
+  >
+    <span></span>
+  </div>
+)}
+
               {placedPieces.length === 0 && !dragPreview && (
                 <div className="canvas-empty-message">
                   <span>+</span>
