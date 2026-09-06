@@ -301,35 +301,64 @@ function snapPiecePosition(
 ) {
   const SNAP_DISTANCE_METRES = 0.35;
 
-  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
+  const SNAP_ROTATIONS = [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315,
+  ];
 
   let closest:
     | {
+        rotation: number;
         movingEndpoint: CanvasPoint;
         targetEndpoint: CanvasPoint;
         distance: number;
       }
     | null = null;
 
-  for (const otherPiece of otherPieces) {
-    const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
+  for (const rotation of SNAP_ROTATIONS) {
+    const candidate = {
+      ...piece,
+      rotation,
+    };
 
-    for (const movingEndpoint of [pieceStart, pieceEnd]) {
-      for (const targetEndpoint of [otherStart, otherEnd]) {
-        const distance = distanceBetween(
-          movingEndpoint,
-          targetEndpoint
-        );
+    const [pieceStart, pieceEnd] =
+      getPieceEndpoints(candidate);
 
-        if (
-          distance <= SNAP_DISTANCE_METRES &&
-          (!closest || distance < closest.distance)
-        ) {
-          closest = {
+    for (const otherPiece of otherPieces) {
+      const [otherStart, otherEnd] =
+        getPieceEndpoints(otherPiece);
+
+      for (const movingEndpoint of [
+        pieceStart,
+        pieceEnd,
+      ]) {
+        for (const targetEndpoint of [
+          otherStart,
+          otherEnd,
+        ]) {
+          const distance = distanceBetween(
             movingEndpoint,
-            targetEndpoint,
-            distance,
-          };
+            targetEndpoint
+          );
+
+          if (
+            distance <= SNAP_DISTANCE_METRES &&
+            (!closest ||
+              distance < closest.distance)
+          ) {
+            closest = {
+              rotation,
+              movingEndpoint,
+              targetEndpoint,
+              distance,
+            };
+          }
         }
       }
     }
@@ -339,22 +368,33 @@ function snapPiecePosition(
     return {
       x: piece.x,
       y: piece.y,
+      rotation: piece.rotation,
     };
   }
 
-  const centreX = (piece.x / 100) * safeLength;
-  const centreY = (piece.y / 100) * safeWidth;
+  const centreX =
+    (piece.x / 100) * safeLength;
+
+  const centreY =
+    (piece.y / 100) * safeWidth;
 
   const offsetX =
-    closest.targetEndpoint.x - closest.movingEndpoint.x;
+    closest.targetEndpoint.x -
+    closest.movingEndpoint.x;
 
   const offsetY =
-    closest.targetEndpoint.y - closest.movingEndpoint.y;
+    closest.targetEndpoint.y -
+    closest.movingEndpoint.y;
 
-  return metresToCanvasPoint({
+  const snappedPosition = metresToCanvasPoint({
     x: centreX + offsetX,
     y: centreY + offsetY,
   });
+
+  return {
+    ...snappedPosition,
+    rotation: closest.rotation,
+  };
 }
 
   function updateDragPreview(clientX: number, clientY: number) {
