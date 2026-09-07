@@ -756,6 +756,11 @@ const disconnectedEndpoints = useMemo(
   () => findDisconnectedEndpoints(placedPieces),
   [placedPieces]
 );
+
+  const disconnectedPieceIds = useMemo(
+  () => new Set(disconnectedEndpoints.map(({ instanceId }) => instanceId)),
+  [disconnectedEndpoints]
+);
   
 function updateDragPreview(clientX: number, clientY: number) {
   if (!draggingPiece) return;
@@ -1482,6 +1487,8 @@ className={`placed-piece ${piece.type} ${
   selectedPieceId === piece.instanceId ? "selected" : ""
 } ${
   collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
+} ${
+  disconnectedPieceIds.has(piece.instanceId) ? "disconnected" : ""
 }`}
         style={{
           left: `${piece.x}%`,
