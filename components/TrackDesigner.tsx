@@ -381,6 +381,21 @@ function piecesCollide(
   return !onlyTouchesAtEndpoint;
 } 
 
+function findCollisions(pieces: PlacedPiece[]) {
+  const collisions = new Set<string>();
+
+  for (let i = 0; i < pieces.length; i += 1) {
+    for (let j = i + 1; j < pieces.length; j += 1) {
+      if (piecesCollide(pieces[i], pieces[j])) {
+        collisions.add(pieces[i].instanceId);
+        collisions.add(pieces[j].instanceId);
+      }
+    }
+  }
+
+  return Array.from(collisions);
+}
+
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
   otherPieces: PlacedPiece[]
@@ -529,6 +544,10 @@ function findSnapTarget(
 
   return closest?.targetEndpoint ?? null;
 }
+
+useEffect(() => {
+  setCollidingPieceIds(findCollisions(placedPieces));
+}, [placedPieces]);
   
 function updateDragPreview(clientX: number, clientY: number) {
   if (!draggingPiece) return;
@@ -1048,9 +1067,11 @@ setSnapIndicator(null);
     <>
       <div
         key={piece.instanceId}
-        className={`placed-piece ${piece.type} ${
-          selectedPieceId === piece.instanceId ? "selected" : ""
-        }`}
+className={`placed-piece ${piece.type} ${
+  selectedPieceId === piece.instanceId ? "selected" : ""
+} ${
+  collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
+}`}
         style={{
           left: `${piece.x}%`,
           top: `${piece.y}%`,
