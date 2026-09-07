@@ -309,6 +309,37 @@ function metresToCanvasPoint(point: CanvasPoint) {
   };
 }
 
+function getMeasurementLineStyle(
+  start: CanvasPoint,
+  end: CanvasPoint
+) {
+  const startPercent = metresToCanvasPoint(start);
+  const endPercent = metresToCanvasPoint(end);
+
+  const canvas = canvasRef.current;
+  if (!canvas) return null;
+
+  const rect = canvas.getBoundingClientRect();
+
+  const startX = (startPercent.x / 100) * rect.width;
+  const startY = (startPercent.y / 100) * rect.height;
+  const endX = (endPercent.x / 100) * rect.width;
+  const endY = (endPercent.y / 100) * rect.height;
+
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const screenLength = Math.hypot(dx, dy);
+
+  if (screenLength === 0) return null;
+
+  return {
+    left: startPercent.x,
+    top: startPercent.y,
+    width: screenLength,
+    angle: Math.atan2(dy, dx) * (180 / Math.PI),
+  };
+}
+  
 function distanceBetween(a: CanvasPoint, b: CanvasPoint) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -1275,39 +1306,28 @@ onPointerDown={(event) => {
 )}
 
 {measurements.map((measurement, index) => {
-  const start = metresToCanvasPoint(measurement.start);
-  const end = metresToCanvasPoint(measurement.end);
+  const line = getMeasurementLineStyle(
+    measurement.start,
+    measurement.end
+  );
 
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const length = Math.sqrt(dx * dx + dy * dy);
-
-  if (length === 0) return null;
-
-  const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-  const midX = (start.x + end.x) / 2;
-  const midY = (start.y + end.y) / 2;
+  if (!line) return null;
 
   return (
     <div
       key={`measurement-${index}`}
       className="measurement-line"
       style={{
-        left: `${start.x}%`,
-        top: `${start.y}%`,
-        width: `${length}%`,
-        transform: `rotate(${angle}deg)`,
+        left: `${line.left}%`,
+        top: `${line.top}%`,
+        width: `${line.width}px`,
+        transform: `rotate(${line.angle}deg)`,
       }}
     >
       <span className="measurement-arrow measurement-arrow-start"></span>
       <span className="measurement-arrow measurement-arrow-end"></span>
 
-      <span
-        className="measurement-label"
-        style={{
-          left: `${((midX - start.x) / length) * 100}%`,
-        }}
-      >
+      <span className="measurement-label">
         {measurement.distance.toFixed(2)} m
       </span>
     </div>
@@ -1316,36 +1336,46 @@ onPointerDown={(event) => {
 
 {measureMode && measurementStart && measurementCurrent && (
   (() => {
-    const start = metresToCanvasPoint(measurementStart);
-    const end = metresToCanvasPoint(measurementCurrent);
+    const line = getMeasurementLineStyle(
+      measurementStart,
+      measurementCurrent
+    );
 
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const length = Math.sqrt(dx * dx + dy * dy);
-
-    if (length === 0) return null;
-
-    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+    if (!line) return null;
 
     return (
       <div
         className="measurement-line measurement-live"
         style={{
-          left: `${start.x}%`,
-          top: `${start.y}%`,
-          width: `${length}%`,
-          transform: `rotate(${angle}deg)`,
+          left: `${line.left}%`,
+          top: `${line.top}%`,
+          width: `${line.width}px`,
+          transform: `rotate(${line.angle}deg)`,
         }}
       >
         <span className="measurement-arrow measurement-arrow-start"></span>
         <span className="measurement-arrow measurement-arrow-end"></span>
 
         <span className="measurement-label">
-          {distanceBetween(measurementStart, measurementCurrent).toFixed(2)} m
+          {distanceBetween(
+            measurementStart,
+            measurementCurrent
+          ).toFixed(2)}{" "}
+          m
         </span>
       </div>
     );
   })()
+)}
+
+{measureMode && measurementStart && (
+  <div
+    className="measurement-start-marker"
+    style={{
+      left: `${(measurementStart.x / safeLength) * 100}%`,
+      top: `${(measurementStart.y / safeWidth) * 100}%`,
+    }}
+  />
 )}
               
               {placedPieces.length === 0 && !dragPreview && (
