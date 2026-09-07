@@ -1562,17 +1562,23 @@ className={`placed-piece ${piece.type} ${
   const point = metresToCanvasPoint(endpoint);
 
   return (
-    <div
+    <button
+      type="button"
       key={`disconnected-${instanceId}-${endpoint.x}-${endpoint.y}`}
       className="disconnected-endpoint"
       style={{
         left: `${point.x}%`,
         top: `${point.y}%`,
       }}
-      title="Disconnected track end"
+      title="Disconnected track end — click to select this piece"
+      aria-label="Select track piece with disconnected end"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        setSelectedPieceId(instanceId);
+      }}
     >
       <span>!</span>
-    </div>
+    </button>
   );
 })}
 
