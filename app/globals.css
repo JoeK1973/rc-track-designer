@@ -991,3 +991,15 @@
     opacity:1;
   }
 }
+
+  /* ===== PHASE 7.7 — DISCONNECTED PIECE HIGHLIGHT ===== */
+
+.placed-piece.disconnected{
+  outline:3px solid rgba(228,80,59,.75);
+  outline-offset:4px;
+}
+
+.placed-piece.disconnected.selected{
+  outline:3px solid #e4503b;
+  outline-offset:5px;
+}
