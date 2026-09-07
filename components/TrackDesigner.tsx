@@ -1270,24 +1270,44 @@ setSnapIndicator(null);
   collidingPieceIds.length === 0 ? (
     <>
       <strong>✓ Track layout looks valid</strong>
-      <span>All required track ends are connected.</span>
+      <span>
+        All required track ends are connected and no pieces overlap.
+      </span>
     </>
   ) : (
     <>
       <strong>⚠ Track layout needs attention</strong>
+
       <span>
+        {disconnectedEndpoints.length > 0 && (
+          <>
+            {disconnectedEndpoints.length} disconnected track{" "}
+            {disconnectedEndpoints.length === 1 ? "end" : "ends"}
+          </>
+        )}
+
         {disconnectedEndpoints.length > 0 &&
-          `${disconnectedEndpoints.length} disconnected track ${
-            disconnectedEndpoints.length === 1 ? "end" : "ends"
-          }`}
+          collidingPieceIds.length > 0 && " · "}
+
+        {collidingPieceIds.length > 0 && (
+          <>
+            {collidingPieceIds.length} overlapping{" "}
+            {collidingPieceIds.length === 1 ? "piece" : "pieces"}
+          </>
+        )}
+      </span>
+
+      <small>
+        {disconnectedEndpoints.length > 0 &&
+          "Click a red ! marker to select the affected piece."}
+
         {disconnectedEndpoints.length > 0 &&
           collidingPieceIds.length > 0 &&
-          " · "}
+          " "}
+
         {collidingPieceIds.length > 0 &&
-          `${collidingPieceIds.length} piece${
-            collidingPieceIds.length === 1 ? "" : "s"
-          } overlapping`}
-      </span>
+          "Move highlighted pieces apart to remove overlaps."}
+      </small>
     </>
   )}
 </div>
