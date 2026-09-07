@@ -71,6 +71,7 @@ const [movingId, setMovingId] = useState<string | null>(null);
 const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
 const [snapIndicator, setSnapIndicator] = useState<{ x: number; y: number } | null>(null);
 const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -299,6 +300,86 @@ function metresToCanvasPoint(point: CanvasPoint) {
 function distanceBetween(a: CanvasPoint, b: CanvasPoint) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+ function orientation(
+  a: CanvasPoint,
+  b: CanvasPoint,
+  c: CanvasPoint
+) {
+  const value =
+    (b.y - a.y) * (c.x - b.x) -
+    (b.x - a.x) * (c.y - b.y);
+
+  if (Math.abs(value) < 0.000001) return 0;
+  return value > 0 ? 1 : 2;
+}
+
+function onSegment(
+  a: CanvasPoint,
+  b: CanvasPoint,
+  c: CanvasPoint
+) {
+  return (
+    b.x <= Math.max(a.x, c.x) &&
+    b.x >= Math.min(a.x, c.x) &&
+    b.y <= Math.max(a.y, c.y) &&
+    b.y >= Math.min(a.y, c.y)
+  );
+}
+
+function segmentsIntersect(
+  a: CanvasPoint,
+  b: CanvasPoint,
+  c: CanvasPoint,
+  d: CanvasPoint
+) {
+  const o1 = orientation(a, b, c);
+  const o2 = orientation(a, b, d);
+  const o3 = orientation(c, d, a);
+  const o4 = orientation(c, d, b);
+
+  if (o1 !== o2 && o3 !== o4) {
+    return true;
+  }
+
+  if (o1 === 0 && onSegment(a, c, b)) return true;
+  if (o2 === 0 && onSegment(a, d, b)) return true;
+  if (o3 === 0 && onSegment(c, a, d)) return true;
+  if (o4 === 0 && onSegment(c, b, d)) return true;
+
+  return false;
+}
+
+function piecesCollide(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  otherPiece: PlacedPiece
+) {
+  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
+  const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
+
+  if (!segmentsIntersect(pieceStart, pieceEnd, otherStart, otherEnd)) {
+    return false;
+  }
+
+  /*
+   * Touching at an endpoint is a valid track connection,
+   * so it should not count as a collision.
+   */
+  const endpointTolerance = 0.02;
+
+  const endpointDistances = [
+    distanceBetween(pieceStart, otherStart),
+    distanceBetween(pieceStart, otherEnd),
+    distanceBetween(pieceEnd, otherStart),
+    distanceBetween(pieceEnd, otherEnd),
+  ];
+
+  const onlyTouchesAtEndpoint = endpointDistances.some(
+    (distance) => distance <= endpointTolerance
+  );
+
+  return !onlyTouchesAtEndpoint;
+} 
 
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
