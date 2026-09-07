@@ -167,7 +167,10 @@
   background:#fff3f2;
   border-color:#b4322d;
 }
-.delete-piece-button span{font-size:11px;margin-left:3px}
+.delete-piece-button span{
+  font-size:15px;
+  margin-left:3px;
+}
 
 .placed-piece .placed-length{
   position:absolute;
@@ -851,12 +854,13 @@
 
 .history-button,
 .measure-button{
-  min-width:88px;
+  min-width:80px;
   height:38px;
   border:1px solid rgba(35,47,58,.18);
   border-radius:9px;
   background:#fff;
   color:var(--dark);
+  font-size:15px;
   font-weight:800;
   cursor:pointer;
 }
@@ -873,9 +877,8 @@
   background:#f1f2f3;
 }
 
-.history-button span,
-.measure-button span{
-  font-size:11px;
+.history-button span{
+  font-size:15px;
   margin-left:3px;
 }
 
