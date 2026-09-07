@@ -89,6 +89,8 @@ const [measurements, setMeasurements] = useState<Measurement[]>([]);
 const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
 const [measurementSnapPoint, setMeasurementSnapPoint] =
   useState<CanvasPoint | null>(null);
+const [undoStack, setUndoStack] = useState<PlacedPiece[][]>([]);
+const [redoStack, setRedoStack] = useState<PlacedPiece[][]>([]);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
