@@ -361,6 +361,53 @@ function piecesCollide(
     return false;
   }
 
+function pointToSegmentDistance(
+  point: CanvasPoint,
+  start: CanvasPoint,
+  end: CanvasPoint
+) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+
+  if (dx === 0 && dy === 0) {
+    return distanceBetween(point, start);
+  }
+
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((point.x - start.x) * dx + (point.y - start.y) * dy) /
+        (dx * dx + dy * dy)
+    )
+  );
+
+  const closestPoint = {
+    x: start.x + t * dx,
+    y: start.y + t * dy,
+  };
+
+  return distanceBetween(point, closestPoint);
+}
+
+function segmentDistance(
+  a: CanvasPoint,
+  b: CanvasPoint,
+  c: CanvasPoint,
+  d: CanvasPoint
+) {
+  if (segmentsIntersect(a, b, c, d)) {
+    return 0;
+  }
+
+  return Math.min(
+    pointToSegmentDistance(a, c, d),
+    pointToSegmentDistance(b, c, d),
+    pointToSegmentDistance(c, a, b),
+    pointToSegmentDistance(d, a, b)
+  );
+}
+  
   /*
    * Touching at an endpoint is a valid track connection,
    * so it should not count as a collision.
