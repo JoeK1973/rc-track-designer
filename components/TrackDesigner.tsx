@@ -870,14 +870,24 @@ async function saveTrackDesign() {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
       
-      if (measureMode && measurementStart) {
-        const point = pointToCanvas(event.clientX, event.clientY);
+if (measureMode && measurementStart) {
+  const target = event.target as HTMLElement;
+  const pieceElement = target.closest("[data-instance-id]");
+  const pieceId = pieceElement?.getAttribute("data-instance-id");
 
-  if (point) {
-    setMeasurementCurrent({
-      x: (point.x / 100) * safeLength,
-      y: (point.y / 100) * safeWidth,
-    });
+  const hoveredPiece = pieceId
+    ? placedPieces.find((piece) => piece.instanceId === pieceId)
+    : undefined;
+
+  const measurementPoint = getMeasurementPoint(
+    event.clientX,
+    event.clientY,
+    hoveredPiece
+  );
+
+  if (measurementPoint) {
+    setMeasurementCurrent(measurementPoint);
+    setMeasurementSnapPoint(hoveredPiece ? measurementPoint : null);
   }
 }
 
@@ -1029,11 +1039,12 @@ setSnapIndicator(null);
 <button
   type="button"
   className={`measure-button ${measureMode ? "active" : ""}`}
-onClick={() => {
-  setMeasureMode((current) => !current);
-  setMeasurementStart(null);
-  setMeasurementCurrent(null);
-}}
+  onClick={() => {
+    setMeasureMode((current) => !current);
+    setMeasurementStart(null);
+    setMeasurementCurrent(null);
+    setMeasurementSnapPoint(null);
+  }}
 >
   {measureMode ? "Exit Measure" : "Measure"}
 </button>
@@ -1217,17 +1228,20 @@ onClick={() => {
           <div className="canvas-scroll">
             <div
               ref={canvasRef}
-onPointerDown={(event) => {
-if (measureMode) {
-  const measurementPoint = getMeasurementPoint(
-    event.clientX,
-    event.clientY
-  );
 
-  if (!measurementPoint) return;
+              
+              onPointerDown={(event) => {
+  if (measureMode) {
+    const measurementPoint = getMeasurementPoint(
+      event.clientX,
+      event.clientY
+    );
+
+    if (!measurementPoint) return;
 
     if (!measurementStart) {
       setMeasurementStart(measurementPoint);
+      setMeasurementCurrent(measurementPoint);
       return;
     }
 
@@ -1245,9 +1259,10 @@ if (measureMode) {
       },
     ]);
 
-setMeasurementStart(null);
-setMeasurementCurrent(null);
-return;
+    setMeasurementStart(null);
+    setMeasurementCurrent(null);
+    setMeasurementSnapPoint(null);
+    return;
   }
 
   if (event.target === event.currentTarget) {
@@ -1464,6 +1479,22 @@ className={`placed-piece ${piece.type} ${
       top: `${(measurementStart.y / safeWidth) * 100}%`,
     }}
   />
+)}
+
+{measureMode && measurementSnapPoint && (
+  (() => {
+    const point = metresToCanvasPoint(measurementSnapPoint);
+
+    return (
+      <div
+        className="measurement-snap-marker"
+        style={{
+          left: `${point.x}%`,
+          top: `${point.y}%`,
+        }}
+      />
+    );
+  })()
 )}
               
               {placedPieces.length === 0 && !dragPreview && (
