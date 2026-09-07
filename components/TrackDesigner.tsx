@@ -1070,39 +1070,6 @@ setSnapIndicator(null);
     ? "Save Changes"
     : "Save Track"}
     </button>
-
-<button
-  type="button"
-  className="history-button"
-  onClick={undo}
-  disabled={undoStack.length === 0}
-  title="Undo last change"
->
-  ↶ <span>Undo</span>
-</button>
-
-<button
-  type="button"
-  className="history-button"
-  onClick={redo}
-  disabled={redoStack.length === 0}
-  title="Redo last undone change"
->
-  ↷ <span>Redo</span>
-</button>
-
-<button
-  type="button"
-  className={`measure-button ${measureMode ? "active" : ""}`}
-  onClick={() => {
-    setMeasureMode((current) => !current);
-    setMeasurementStart(null);
-    setMeasurementCurrent(null);
-    setMeasurementSnapPoint(null);
-  }}
->
-  {measureMode ? "Exit Measure" : "Measure"}
-</button>
     
     <button
       className="designer-settings-toggle"
@@ -1240,46 +1207,115 @@ setSnapIndicator(null);
             <span className="placed-count">{placedPieces.length} placed</span>
           </div>
 
-          {selectedPiece && (
-            <div className="piece-controls">
-              <div className="piece-controls-info">
-                <strong>
-                  {selectedPiece.type === "straight" ? "Straight" : "Oval end"} · {formatLength(selectedPiece.length)}
-                </strong>
-                <span>Rotation: {selectedPiece.rotation}° · {availableLengths.length} available lengths</span>
-              </div>
+<div className="piece-controls">
+  <div className="piece-controls-info">
+    {selectedPiece ? (
+      <>
+        <strong>
+          {selectedPiece.type === "straight" ? "Straight" : "Oval end"} ·{" "}
+          {formatLength(selectedPiece.length)}
+        </strong>
+        <span>
+          Rotation: {selectedPiece.rotation}° ·{" "}
+          {availableLengths.length} available lengths
+        </span>
+      </>
+    ) : (
+      <>
+        <strong>No piece selected</strong>
+        <span>Select a track piece to edit it</span>
+      </>
+    )}
+  </div>
 
-              <div className="piece-edit-buttons">
-                <div className="length-buttons">
-                  <button type="button" onClick={() => changeSelectedLength(-1)}
-                    disabled={atSmallestLength} title="Use the next shorter available piece">
-                    − <span>Length</span>
-                  </button>
-                  <button type="button" onClick={() => changeSelectedLength(1)}
-                    disabled={atLargestLength} title="Use the next longer available piece">
-                    + <span>Length</span>
-                  </button>
-                </div>
+  <div className="piece-edit-buttons">
+    <div className="history-buttons">
+      <button
+        type="button"
+        className="history-button"
+        onClick={undo}
+        disabled={undoStack.length === 0}
+        title="Undo last change"
+      >
+        ↶ <span>Undo</span>
+      </button>
 
-                <div className="rotation-buttons">
-                  <button type="button" onClick={() => rotateSelected(-1)}
-                    title="Rotate anti-clockwise 45 degrees">
-                    ↺ <span>45°</span>
-                  </button>
-                  <button type="button" onClick={() => rotateSelected(1)}
-                    title="Rotate clockwise 45 degrees">
-                    ↻ <span>45°</span>
-                  </button>
-                </div>
+      <button
+        type="button"
+        className="history-button"
+        onClick={redo}
+        disabled={redoStack.length === 0}
+        title="Redo last undone change"
+      >
+        ↷ <span>Redo</span>
+      </button>
+    </div>
 
-                <button type="button" className="delete-piece-button"
-                  onClick={deleteSelected} title="Delete selected piece">
-                  🗑 <span>Delete</span>
-                </button>
-              </div>
-            </div>
-          )}
+    <button
+      type="button"
+      className={`measure-button ${measureMode ? "active" : ""}`}
+      onClick={() => {
+        setMeasureMode((current) => !current);
+        setMeasurementStart(null);
+        setMeasurementCurrent(null);
+        setMeasurementSnapPoint(null);
+      }}
+    >
+      {measureMode ? "Exit Measure" : "Measure"}
+    </button>
 
+    <div className="length-buttons">
+      <button
+        type="button"
+        onClick={() => changeSelectedLength(-1)}
+        disabled={!selectedPiece || atSmallestLength}
+        title="Use the next shorter available piece"
+      >
+        − <span>Length</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => changeSelectedLength(1)}
+        disabled={!selectedPiece || atLargestLength}
+        title="Use the next longer available piece"
+      >
+        + <span>Length</span>
+      </button>
+    </div>
+
+    <div className="rotation-buttons">
+      <button
+        type="button"
+        onClick={() => rotateSelected(-1)}
+        disabled={!selectedPiece}
+        title="Rotate anti-clockwise 45 degrees"
+      >
+        ↺ <span>45°</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => rotateSelected(1)}
+        disabled={!selectedPiece}
+        title="Rotate clockwise 45 degrees"
+      >
+        ↻ <span>45°</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      className="delete-piece-button"
+      onClick={deleteSelected}
+      disabled={!selectedPiece}
+      title="Delete selected piece"
+    >
+      🗑 <span>Delete</span>
+    </button>
+  </div>
+</div>
+          
           <div className="canvas-scroll">
             <div
               ref={canvasRef}
