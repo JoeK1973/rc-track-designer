@@ -86,6 +86,7 @@ const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
 const [measurements, setMeasurements] = useState<Measurement[]>([]);
+const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -783,6 +784,17 @@ async function saveTrackDesign() {
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
+      
+      if (measureMode && measurementStart) {
+        const point = pointToCanvas(event.clientX, event.clientY);
+
+  if (point) {
+    setMeasurementCurrent({
+      x: (point.x / 100) * safeLength,
+      y: (point.y / 100) * safeWidth,
+    });
+  }
+}
 
 if (movingId) {
   const point = pointToCanvas(
@@ -871,7 +883,15 @@ setSnapIndicator(null);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-}, [draggingPiece, movingId, placedPieces]);
+}, [
+  draggingPiece,
+  movingId,
+  placedPieces,
+  measureMode,
+  measurementStart,
+  safeLength,
+  safeWidth,
+]);
 
   const previewLengthPercent = dragPreview
     ? Math.min(100, (dragPreview.length / safeLength) * 100)
@@ -924,10 +944,11 @@ setSnapIndicator(null);
 <button
   type="button"
   className={`measure-button ${measureMode ? "active" : ""}`}
-  onClick={() => {
-    setMeasureMode((current) => !current);
-    setMeasurementStart(null);
-  }}
+onClick={() => {
+  setMeasureMode((current) => !current);
+  setMeasurementStart(null);
+  setMeasurementCurrent(null);
+}}
 >
   {measureMode ? "Exit Measure" : "Measure"}
 </button>
@@ -1141,8 +1162,9 @@ onPointerDown={(event) => {
       },
     ]);
 
-    setMeasurementStart(null);
-    return;
+setMeasurementStart(null);
+setMeasurementCurrent(null);
+return;
   }
 
   if (event.target === event.currentTarget) {
@@ -1252,6 +1274,80 @@ onPointerDown={(event) => {
   </div>
 )}
 
+{measurements.map((measurement, index) => {
+  const start = metresToCanvasPoint(measurement.start);
+  const end = metresToCanvasPoint(measurement.end);
+
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = Math.sqrt(dx * dx + dy * dy);
+
+  if (length === 0) return null;
+
+  const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+  const midX = (start.x + end.x) / 2;
+  const midY = (start.y + end.y) / 2;
+
+  return (
+    <div
+      key={`measurement-${index}`}
+      className="measurement-line"
+      style={{
+        left: `${start.x}%`,
+        top: `${start.y}%`,
+        width: `${length}%`,
+        transform: `rotate(${angle}deg)`,
+      }}
+    >
+      <span className="measurement-arrow measurement-arrow-start"></span>
+      <span className="measurement-arrow measurement-arrow-end"></span>
+
+      <span
+        className="measurement-label"
+        style={{
+          left: `${((midX - start.x) / length) * 100}%`,
+        }}
+      >
+        {measurement.distance.toFixed(2)} m
+      </span>
+    </div>
+  );
+})}
+
+{measureMode && measurementStart && measurementCurrent && (
+  (() => {
+    const start = metresToCanvasPoint(measurementStart);
+    const end = metresToCanvasPoint(measurementCurrent);
+
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+
+    if (length === 0) return null;
+
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+    return (
+      <div
+        className="measurement-line measurement-live"
+        style={{
+          left: `${start.x}%`,
+          top: `${start.y}%`,
+          width: `${length}%`,
+          transform: `rotate(${angle}deg)`,
+        }}
+      >
+        <span className="measurement-arrow measurement-arrow-start"></span>
+        <span className="measurement-arrow measurement-arrow-end"></span>
+
+        <span className="measurement-label">
+          {distanceBetween(measurementStart, measurementCurrent).toFixed(2)} m
+        </span>
+      </div>
+    );
+  })()
+)}
+              
               {placedPieces.length === 0 && !dragPreview && (
                 <div className="canvas-empty-message">
                   <span>+</span>
