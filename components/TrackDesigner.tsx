@@ -1548,10 +1548,28 @@ className={`placed-piece ${piece.type} ${
         {formatLength(piece.length)}
       </span>
     </>
+   );
+})}
+
+{disconnectedEndpoints.map(({ instanceId, endpoint }) => {
+  const point = metresToCanvasPoint(endpoint);
+
+  return (
+    <div
+      key={`disconnected-${instanceId}-${endpoint.x}-${endpoint.y}`}
+      className="disconnected-endpoint"
+      style={{
+        left: `${point.x}%`,
+        top: `${point.y}%`,
+      }}
+      title="Disconnected track end"
+    >
+      <span>!</span>
+    </div>
   );
 })}
 
-              {dragPreview && (
+{dragPreview && (
                 <div
                   className={`placed-piece drag-preview ${dragPreview.type}`}
                   style={{
