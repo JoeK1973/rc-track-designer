@@ -52,6 +52,11 @@ type Measurement = {
   distance: number;
 };
 
+type DisconnectedEndpoint = {
+  instanceId: string;
+  endpoint: CanvasPoint;
+};
+
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 function isHorizontal(rotation: number) {
@@ -306,6 +311,21 @@ function getPieceEndpoints(
   return [start, end];
 }
 
+function getRequiredEndpoints(
+  piece: PlacedPiece
+): CanvasPoint[] {
+  const [start, end] = getPieceEndpoints(piece);
+
+  // Straight pieces must have both ends connected.
+  if (piece.type === "straight") {
+    return [start, end];
+  }
+
+  // Oval pieces only require the end opposite the oval/hairpin.
+  // The oval is rendered at the "end" endpoint.
+  return [start];
+}
+                              
 function metresToCanvasPoint(point: CanvasPoint) {
   return {
     x: (point.x / safeLength) * 100,
