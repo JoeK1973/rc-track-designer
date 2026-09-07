@@ -939,6 +939,14 @@
   color:var(--muted);
 }
 
+.track-validation small{
+  display:block;
+  margin-top:4px;
+  font-size:12px;
+  line-height:1.4;
+  opacity:.8;
+}
+
 .track-validation.valid{
   border-color:rgba(45,140,75,.25);
   background:#f5fbf7;
