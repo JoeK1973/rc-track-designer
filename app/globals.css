@@ -969,9 +969,22 @@
   display:grid;
   place-items:center;
   z-index:30;
-  pointer-events:none;
+  pointer-events:auto;
+  cursor:pointer;
+  padding:0;
+  font:inherit;
+  appearance:none;
   box-sizing:border-box;
   animation:disconnected-endpoint-pulse 1s ease-in-out infinite;
+}
+
+  .disconnected-endpoint:hover{
+  background:#fff3f2;
+}
+
+.disconnected-endpoint:focus-visible{
+  outline:3px solid rgba(228,75,56,.25);
+  outline-offset:3px;
 }
 
 .disconnected-endpoint span{
