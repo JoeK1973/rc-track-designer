@@ -350,17 +350,6 @@ function segmentsIntersect(
   return false;
 }
 
-function piecesCollide(
-  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
-  otherPiece: PlacedPiece
-) {
-  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
-  const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
-
-  if (!segmentsIntersect(pieceStart, pieceEnd, otherStart, otherEnd)) {
-    return false;
-  }
-
 function pointToSegmentDistance(
   point: CanvasPoint,
   start: CanvasPoint,
@@ -407,7 +396,33 @@ function segmentDistance(
     pointToSegmentDistance(d, a, b)
   );
 }
-  
+
+function piecesCollide(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  otherPiece: PlacedPiece
+) {
+  const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
+  const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
+
+  /*
+   * Treat each track piece as having physical width.
+   *
+   * If the centre lines are within 20 cm of each other,
+   * the physical track surfaces are considered to overlap.
+   */
+  const COLLISION_WIDTH_METRES = 0.2;
+
+  const centrelineDistance = segmentDistance(
+    pieceStart,
+    pieceEnd,
+    otherStart,
+    otherEnd
+  );
+
+  if (centrelineDistance > COLLISION_WIDTH_METRES) {
+    return false;
+  }
+
   /*
    * Touching at an endpoint is a valid track connection,
    * so it should not count as a collision.
@@ -426,8 +441,8 @@ function segmentDistance(
   );
 
   return !onlyTouchesAtEndpoint;
-} 
-
+}
+  
 function findCollisions(pieces: PlacedPiece[]) {
   const collisions = new Set<string>();
 
