@@ -833,3 +833,75 @@
     transform: translate(-50%, -50%) scale(1.12);
   }
 }
+
+/* ===== TRACK EDITING BUTTONS ===== */
+
+.history-buttons{
+  display:flex;
+  gap:8px;
+  padding-right:16px;
+  border-right:1px solid rgba(35,47,58,.15);
+}
+
+.history-button,
+.measure-button{
+  min-width:88px;
+  height:38px;
+  border:1px solid rgba(35,47,58,.18);
+  border-radius:9px;
+  background:#fff;
+  color:var(--dark);
+  font-weight:800;
+  cursor:pointer;
+}
+
+.history-button:hover:not(:disabled),
+.measure-button:hover{
+  border-color:var(--accent);
+  color:var(--accent);
+}
+
+.history-button:disabled{
+  cursor:not-allowed;
+  opacity:.38;
+  background:#f1f2f3;
+}
+
+.history-button span,
+.measure-button span{
+  font-size:11px;
+  margin-left:3px;
+}
+
+.measure-button.active{
+  background:var(--dark);
+  border-color:var(--dark);
+  color:#fff;
+}
+
+.measure-button.active:hover{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#fff;
+}
+
+.rotation-buttons button:disabled,
+.delete-piece-button:disabled{
+  cursor:not-allowed;
+  opacity:.38;
+  background:#f1f2f3;
+}
+
+.rotation-buttons button:disabled:hover,
+.delete-piece-button:disabled:hover{
+  border-color:rgba(35,47,58,.18);
+  color:var(--dark);
+  background:#f1f2f3;
+}
+
+@media (max-width:520px){
+  .history-buttons{
+    padding-right:0;
+    border-right:0;
+  }
+}
