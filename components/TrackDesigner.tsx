@@ -87,6 +87,8 @@ const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
 const [measurements, setMeasurements] = useState<Measurement[]>([]);
 const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
+const [measurementSnapPoint, setMeasurementSnapPoint] =
+  useState<CanvasPoint | null>(null);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -307,6 +309,58 @@ function metresToCanvasPoint(point: CanvasPoint) {
     x: (point.x / safeLength) * 100,
     y: (point.y / safeWidth) * 100,
   };
+}
+
+function nearestPointOnSegment(
+  point: CanvasPoint,
+  start: CanvasPoint,
+  end: CanvasPoint
+): CanvasPoint {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+
+  if (dx === 0 && dy === 0) {
+    return start;
+  }
+
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((point.x - start.x) * dx + (point.y - start.y) * dy) /
+        (dx * dx + dy * dy)
+    )
+  );
+
+  return {
+    x: start.x + t * dx,
+    y: start.y + t * dy,
+  };
+}
+
+function getMeasurementPoint(
+  clientX: number,
+  clientY: number,
+  piece?: PlacedPiece
+): CanvasPoint | null {
+  const point = pointToCanvas(clientX, clientY);
+
+  if (!point) {
+    return null;
+  }
+
+  const canvasPoint: CanvasPoint = {
+    x: (point.x / 100) * safeLength,
+    y: (point.y / 100) * safeWidth,
+  };
+
+  if (!piece) {
+    return canvasPoint;
+  }
+
+  const [start, end] = getPieceEndpoints(piece);
+
+  return nearestPointOnSegment(canvasPoint, start, end);
 }
 
 function getMeasurementLineStyle(
@@ -1164,15 +1218,13 @@ onClick={() => {
             <div
               ref={canvasRef}
 onPointerDown={(event) => {
-  if (measureMode) {
-    const point = pointToCanvas(event.clientX, event.clientY);
+if (measureMode) {
+  const measurementPoint = getMeasurementPoint(
+    event.clientX,
+    event.clientY
+  );
 
-    if (!point) return;
-
-    const measurementPoint: CanvasPoint = {
-      x: (point.x / 100) * safeLength,
-      y: (point.y / 100) * safeWidth,
-    };
+  if (!measurementPoint) return;
 
     if (!measurementStart) {
       setMeasurementStart(measurementPoint);
@@ -1239,6 +1291,7 @@ return;
     <>
       <div
         key={piece.instanceId}
+        data-instance-id={piece.instanceId}
 className={`placed-piece ${piece.type} ${
   selectedPieceId === piece.instanceId ? "selected" : ""
 } ${
@@ -1250,14 +1303,49 @@ className={`placed-piece ${piece.type} ${
           width: `${lengthPercent}%`,
           transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
         }}
-onPointerDown={(event) => {
+
+  onPointerDown={(event) => {
   if (measureMode) {
     event.stopPropagation();
+
+    const measurementPoint = getMeasurementPoint(
+      event.clientX,
+      event.clientY,
+      piece
+    );
+
+    if (!measurementPoint) return;
+
+    if (!measurementStart) {
+      setMeasurementStart(measurementPoint);
+      setMeasurementCurrent(measurementPoint);
+      setMeasurementSnapPoint(measurementPoint);
+      return;
+    }
+
+    const distance = distanceBetween(
+      measurementStart,
+      measurementPoint
+    );
+
+    setMeasurements((current) => [
+      ...current,
+      {
+        start: measurementStart,
+        end: measurementPoint,
+        distance,
+      },
+    ]);
+
+    setMeasurementStart(null);
+    setMeasurementCurrent(null);
+    setMeasurementSnapPoint(null);
     return;
   }
 
   startMoving(event, piece.instanceId);
 }}
+        
       >
         <span className="placed-line"></span>
 
