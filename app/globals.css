@@ -687,3 +687,32 @@
 }
 
 .snap-indicator{position:absolute;width:24px;height:24px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:20;box-sizing:border-box;animation:snap-indicator-pulse .8s ease-in-out infinite}.snap-indicator span{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}@keyframes snap-indicator-pulse{0%,100%{transform:translate(-50%,-50%) scale(.85);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.15);opacity:1}}
+.placed-piece.collision .placed-line,
+.placed-piece.collision .placed-oval{
+  animation:collision-pulse .7s ease-in-out infinite alternate;
+}
+
+.placed-piece.collision::after{
+  content:"!";
+  position:absolute;
+  left:50%;
+  top:-18px;
+  transform:translateX(-50%);
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:800;
+  font-size:13px;
+  background:var(--accent);
+  color:#fff;
+  pointer-events:none;
+  z-index:30;
+}
+
+@keyframes collision-pulse{
+  from{opacity:.65}
+  to{opacity:1}
+}
