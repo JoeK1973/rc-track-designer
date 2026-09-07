@@ -577,6 +577,28 @@ function findCollisions(pieces: PlacedPiece[]) {
   return Array.from(collisions);
 }
 
+function findDisconnectedEndpoints(
+  pieces: PlacedPiece[]
+): DisconnectedEndpoint[] {
+  const CONNECTION_TOLERANCE_METRES = 0.35;
+
+  const requiredEndpoints = pieces.flatMap((piece) =>
+    getRequiredEndpoints(piece).map((endpoint) => ({
+      instanceId: piece.instanceId,
+      endpoint,
+    }))
+  );
+
+  return requiredEndpoints.filter(({ instanceId, endpoint }) => {
+    return !requiredEndpoints.some(
+      (other) =>
+        other.instanceId !== instanceId &&
+        distanceBetween(endpoint, other.endpoint) <=
+          CONNECTION_TOLERANCE_METRES
+    );
+  });
+}
+  
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
   otherPieces: PlacedPiece[]
@@ -729,6 +751,11 @@ function findSnapTarget(
 useEffect(() => {
   setCollidingPieceIds(findCollisions(placedPieces));
 }, [placedPieces]);
+
+const disconnectedEndpoints = useMemo(
+  () => findDisconnectedEndpoints(placedPieces),
+  [placedPieces]
+);
   
 function updateDragPreview(clientX: number, clientY: number) {
   if (!draggingPiece) return;
@@ -1226,6 +1253,39 @@ setSnapIndicator(null);
             </div>
             <span className="placed-count">{placedPieces.length} placed</span>
           </div>
+
+<div
+  className={`track-validation ${
+    disconnectedEndpoints.length === 0 && collidingPieceIds.length === 0
+      ? "valid"
+      : "warning"
+  }`}
+>
+  {disconnectedEndpoints.length === 0 &&
+  collidingPieceIds.length === 0 ? (
+    <>
+      <strong>✓ Track layout looks valid</strong>
+      <span>All required track ends are connected.</span>
+    </>
+  ) : (
+    <>
+      <strong>⚠ Track layout needs attention</strong>
+      <span>
+        {disconnectedEndpoints.length > 0 &&
+          `${disconnectedEndpoints.length} disconnected track ${
+            disconnectedEndpoints.length === 1 ? "end" : "ends"
+          }`}
+        {disconnectedEndpoints.length > 0 &&
+          collidingPieceIds.length > 0 &&
+          " · "}
+        {collidingPieceIds.length > 0 &&
+          `${collidingPieceIds.length} piece${
+            collidingPieceIds.length === 1 ? "" : "s"
+          } overlapping`}
+      </span>
+    </>
+  )}
+</div>
 
 <div className="piece-controls">
   <div className="piece-controls-info">
