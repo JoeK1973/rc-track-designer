@@ -762,10 +762,17 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
     setMovingId(instanceId);
   }
 
-  function rotateSelected(direction: -1 | 1) {
-    if (!selectedPieceId) return;
+  function recordHistory() {
+  setUndoStack((current) => [...current, placedPieces]);
+  setRedoStack([]);
+}
 
-    setPlacedPieces((current) =>
+function rotateSelected(direction: -1 | 1) {
+  if (!selectedPieceId) return;
+
+  recordHistory();
+
+  setPlacedPieces((current) =>
       current.map((piece) =>
         piece.instanceId === selectedPieceId
           ? {
@@ -785,12 +792,14 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
     );
 
     const safeIndex = currentIndex >= 0 ? currentIndex : 0;
-    const nextIndex = Math.max(
-      0,
-      Math.min(availableLengths.length - 1, safeIndex + direction)
-    );
+  const nextIndex = Math.max(
+  0,
+  Math.min(availableLengths.length - 1, safeIndex + direction)
+);
 
-    setPlacedPieces((current) =>
+recordHistory();
+
+setPlacedPieces((current) =>
       current.map((piece) =>
         piece.instanceId === selectedPieceId
           ? { ...piece, length: availableLengths[nextIndex] }
@@ -799,14 +808,38 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
     );
   }
 
-  function deleteSelected() {
-    if (!selectedPieceId) return;
+function deleteSelected() {
+  if (!selectedPieceId) return;
 
-    setPlacedPieces((current) =>
+  recordHistory();
+
+  setPlacedPieces((current) =>
       current.filter((piece) => piece.instanceId !== selectedPieceId)
     );
     setSelectedPieceId(null);
   }
+
+function undo() {
+  if (undoStack.length === 0) return;
+
+  const previousState = undoStack[undoStack.length - 1];
+
+  setUndoStack((current) => current.slice(0, -1));
+  setRedoStack((current) => [...current, placedPieces]);
+  setPlacedPieces(previousState);
+  setSelectedPieceId(null);
+}
+
+function redo() {
+  if (redoStack.length === 0) return;
+
+  const nextState = redoStack[redoStack.length - 1];
+
+  setRedoStack((current) => current.slice(0, -1));
+  setUndoStack((current) => [...current, placedPieces]);
+  setPlacedPieces(nextState);
+  setSelectedPieceId(null);
+}
 
 async function saveTrackDesign() {
   if (!user) {
@@ -941,7 +974,7 @@ if (movingId) {
 if (draggingPiece && point) {
   const instanceId =
     `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
+recordHistory();
   setPlacedPieces((current) => {
     const newPiece: PlacedPiece = {
       ...draggingPiece,
@@ -1037,6 +1070,26 @@ setSnapIndicator(null);
     ? "Save Changes"
     : "Save Track"}
     </button>
+
+<button
+  type="button"
+  className="history-button"
+  onClick={undo}
+  disabled={undoStack.length === 0}
+  title="Undo last change"
+>
+  ↶ <span>Undo</span>
+</button>
+
+<button
+  type="button"
+  className="history-button"
+  onClick={redo}
+  disabled={redoStack.length === 0}
+  title="Redo last undone change"
+>
+  ↷ <span>Redo</span>
+</button>
 
 <button
   type="button"
