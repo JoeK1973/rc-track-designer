@@ -46,6 +46,12 @@ type DragPreview = Piece & {
   rotation: number;
 };
 
+type Measurement = {
+  start: CanvasPoint;
+  end: CanvasPoint;
+  distance: number;
+};
+
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 function isHorizontal(rotation: number) {
