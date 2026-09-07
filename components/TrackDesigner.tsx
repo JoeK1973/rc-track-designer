@@ -921,6 +921,17 @@ setSnapIndicator(null);
     : "Save Track"}
     </button>
 
+<button
+  type="button"
+  className={`measure-button ${measureMode ? "active" : ""}`}
+  onClick={() => {
+    setMeasureMode((current) => !current);
+    setMeasurementStart(null);
+  }}
+>
+  {measureMode ? "Exit Measure" : "Measure"}
+</button>
+    
     <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
@@ -1100,9 +1111,44 @@ setSnapIndicator(null);
           <div className="canvas-scroll">
             <div
               ref={canvasRef}
-              onPointerDown={(event) => {
-                if (event.target === event.currentTarget) setSelectedPieceId(null);
-              }}
+onPointerDown={(event) => {
+  if (measureMode) {
+    const point = pointToCanvas(event.clientX, event.clientY);
+
+    if (!point) return;
+
+    const measurementPoint: CanvasPoint = {
+      x: (point.x / 100) * safeLength,
+      y: (point.y / 100) * safeWidth,
+    };
+
+    if (!measurementStart) {
+      setMeasurementStart(measurementPoint);
+      return;
+    }
+
+    const distance = distanceBetween(
+      measurementStart,
+      measurementPoint
+    );
+
+    setMeasurements((current) => [
+      ...current,
+      {
+        start: measurementStart,
+        end: measurementPoint,
+        distance,
+      },
+    ]);
+
+    setMeasurementStart(null);
+    return;
+  }
+
+  if (event.target === event.currentTarget) {
+    setSelectedPieceId(null);
+  }
+}}
               className={`track-canvas rostrum-${rostrum} ${draggingPiece ? "is-droppable" : ""}`}
               style={{
                 "--track-columns": safeLength,
@@ -1151,9 +1197,14 @@ className={`placed-piece ${piece.type} ${
           width: `${lengthPercent}%`,
           transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
         }}
-        onPointerDown={(event) =>
-          startMoving(event, piece.instanceId)
-        }
+onPointerDown={(event) => {
+  if (measureMode) {
+    event.stopPropagation();
+    return;
+  }
+
+  startMoving(event, piece.instanceId);
+}}
       >
         <span className="placed-line"></span>
 
