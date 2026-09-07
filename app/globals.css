@@ -138,8 +138,9 @@
   background:#f1f2f3;
 }
 .length-buttons button span,
-.rotation-buttons button span{
-  font-size:11px;
+.rotation-buttons button span,
+.history-button span{
+  font-size:14px;
   margin-left:3px;
 }
 @media (max-width:800px){
@@ -153,7 +154,7 @@
 
 /* ===== PHASE 4.5 — INTELLIGENT LABEL POSITIONING + DELETE ===== */
 .delete-piece-button{
-  min-width:92px;
+  min-width:80px;
   height:38px;
   border:1px solid rgba(180,50,45,.28);
   border-radius:9px;
