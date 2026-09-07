@@ -28,6 +28,11 @@ type Piece = { id: string; type: "straight" | "oval"; length: number };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
+type CanvasPoint = {
+  x: number;
+  y: number;
+};
+
 type PlacedPiece = Piece & {
   instanceId: string;
   x: number;
@@ -72,6 +77,9 @@ const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
 const [snapIndicator, setSnapIndicator] = useState<{ x: number; y: number } | null>(null);
 const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
 const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
+const [measureMode, setMeasureMode] = useState(false);
+const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
+const [measurements, setMeasurements] = useState<Measurement[]>([]);
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -263,10 +271,7 @@ useEffect(() => {
     };
   }
 
-  type CanvasPoint = {
-  x: number;
-  y: number;
-};
+
 
 function getPieceEndpoints(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">
