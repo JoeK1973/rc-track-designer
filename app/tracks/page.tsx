@@ -29,6 +29,7 @@ type TrackDesign = {
   id: string;
   name: string;
   ownerId: string;
+  visibility?: "private" | "public";
   trackLength: number;
   trackWidth: number;
   rostrum: string;
