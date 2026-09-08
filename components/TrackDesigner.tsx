@@ -532,7 +532,7 @@ function calculateConnectorRequirements(
 
 function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
   const straightLengths = new Map<number, number>();
-  let oval = 0;
+  const ovalLengths = new Map<number, number>();
   let yellowMarker = 0;
   let redMarker = 0;
 
@@ -549,7 +549,13 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
     }
 
     if (piece.type === "oval") {
-      oval += 1;
+      const length = Number(piece.length);
+      if (Number.isFinite(length) && length > 0) {
+        ovalLengths.set(
+          length,
+          (ovalLengths.get(length) ?? 0) + 1
+        );
+      }
       continue;
     }
 
@@ -576,13 +582,15 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       });
     });
 
-  if (oval > 0) {
-    rows.push({
-      key: "oval",
-      label: "Oval",
-      quantity: oval,
+  Array.from(ovalLengths.entries())
+    .sort(([first], [second]) => first - second)
+    .forEach(([length, quantity]) => {
+      rows.push({
+        key: `oval-${length}`,
+        label: `${formatLength(length)} (W)`,
+        quantity,
+      });
     });
-  }
 
   if (yellowMarker > 0) {
     rows.push({
