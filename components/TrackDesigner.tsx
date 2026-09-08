@@ -274,13 +274,27 @@ function exportTrackLayoutPdf(
       const endAngle = (piece.rotation + 270) % 360;
 
       pdf.setLineWidth(Math.max(1.6, 0.12 * scale));
-      pdf.arc(
-        endPdfX,
-        endPdfY,
-        radius,
-        startAngle,
-        endAngle
-      );
+      const points: Array<[number, number]> = [];
+      const startRadians = (startAngle * Math.PI) / 180;
+      const endRadians = (endAngle * Math.PI) / 180;
+
+      for (let step = 0; step <= 24; step += 1) {
+        const angle =
+          startRadians + ((endRadians - startRadians) * step) / 24;
+        points.push([
+          endPdfX + radius * Math.cos(angle),
+          endPdfY + radius * Math.sin(angle),
+        ]);
+      }
+
+      for (let step = 1; step < points.length; step += 1) {
+        pdf.line(
+          points[step - 1][0],
+          points[step - 1][1],
+          points[step][0],
+          points[step][1]
+        );
+      }
     }
   }
 
