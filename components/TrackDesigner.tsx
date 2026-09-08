@@ -232,10 +232,12 @@ function exportTrackLayoutPdf(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(7);
 
-  // 0.1 px at 96 dpi is approximately 0.0265 mm.
-  // For side rostrums, the text is anchored by its outer edge so the
-  // visible word sits immediately beside the actual track boundary.
+  // Keep the visible edge of ROSTRUM 0.1 px from the actual
+  // track boundary. jsPDF's rotated text uses the text width as part
+  // of the transformed anchor position, so account for that explicitly.
   const rostrumGap = 0.0265;
+  const rostrumTextWidth = pdf.getTextWidth("ROSTRUM");
+  const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
 
   if (rostrum === "top") {
     pdf.text(
@@ -245,7 +247,6 @@ function exportTrackLayoutPdf(
       { align: "center" }
     );
   } else if (rostrum === "bottom") {
-    const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth / 2,
@@ -255,14 +256,14 @@ function exportTrackLayoutPdf(
   } else if (rostrum === "left") {
     pdf.text(
       "ROSTRUM",
-      originX - rostrumGap,
+      originX + rostrumTextWidth + rostrumGap,
       originY + drawnHeight / 2,
       { angle: 90, align: "right" }
     );
   } else {
     pdf.text(
       "ROSTRUM",
-      originX + drawnWidth + rostrumGap,
+      originX + drawnWidth - rostrumTextWidth - rostrumGap,
       originY + drawnHeight / 2,
       { angle: 90, align: "left" }
     );
@@ -355,8 +356,8 @@ function exportTrackLayoutPdf(
     // The track's vertical centreline divides the map into left and right.
     // Horizontal pieces are always labelled above.
     const trackCentreX = trackLength / 2;
-    // Leave a clear visual gap so labels never touch the track.
-    const labelGap = 0.12;
+    // Leave a clear visible gap so the larger labels never touch the track.
+    const labelGap = 0.16;
 
     let labelX = midpointX;
     let labelY = midpointY;
