@@ -23,7 +23,6 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
-import jsPDF from "jspdf";
 
 type Piece = {
   id: string;
@@ -31,6 +30,7 @@ type Piece = {
   length: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
+type TrackVisibility = "private" | "public";
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
 type CanvasPoint = {
@@ -67,13 +67,6 @@ type BoundaryViolation = {
   amount: number;
 };
 
-type PickingListRow = {
-  key: string;
-  label: string;
-  quantity: number;
-  section: "Track Pieces" | "Markers" | "Connectors";
-};
-
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 function isHorizontal(rotation: number) {
@@ -89,368 +82,6 @@ function labelPosition(piece: { x: number; rotation?: number }) {
   return piece.x < 50 ? "left" : "right";
 }
 
-
-function getTrackPrintColour(length: number): string {
-  const colours: Record<string, string> = {
-    "1": "#3498DB",
-    "1.5": "#9B59B6",
-    "2": "#2ECC71",
-    "2.5": "#F1C40F",
-    "3": "#E67E22",
-    "3.5": "#E74C3C",
-    "4": "#1ABC9C",
-    "5": "#34495E",
-    "6": "#7F8C8D",
-    "7": "#8E44AD",
-    "8": "#27AE60",
-  };
-
-  return colours[String(length)] ?? "#646464";
-}
-
-function getPrintPieceColour(
-  piece: Pick<Piece, "type" | "length">
-): string {
-  if (piece.type === "yellow-marker") return "#facc15";
-  if (piece.type === "red-marker") return "#dc2626";
-
-  return getTrackPrintColour(piece.length);
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace("#", "");
-  const value =
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((character) => character + character)
-          .join("")
-      : clean;
-
-  const numberValue = Number.parseInt(value, 16);
-
-  return [
-    (numberValue >> 16) & 255,
-    (numberValue >> 8) & 255,
-    numberValue & 255,
-  ];
-}
-
-function exportTrackLayoutPdf(
-  trackName: string,
-  trackLength: number,
-  trackWidth: number,
-  rostrum: RostrumPosition,
-  pieces: PlacedPiece[],
-  pickingList: PickingListRow[]
-) {
-  const pdf = new jsPDF({
-    orientation: "landscape",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
-
-  const margin = 10;
-  const pickingWidth = 45;
-  const gap = 5;
-
-  const layoutX = margin + pickingWidth + gap;
-  const layoutY = 18;
-  const availableWidth = pageWidth - layoutX - margin;
-  const availableHeight = pageHeight - layoutY - margin;
-
-  // The printed track boundary must preserve the exact editor aspect ratio.
-  // Do not stretch the 19m × 12m track to fill the available PDF area.
-  const trackBoxWidth = Math.min(
-    availableWidth,
-    availableHeight * (trackLength / trackWidth)
-  );
-  const trackBoxHeight = trackBoxWidth * (trackWidth / trackLength);
-
-  const layoutWidth = trackBoxWidth;
-  const layoutHeight = trackBoxHeight;
-
-  const printableTrackName = trackName.trim() || "Untitled Track";
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(20);
-  pdf.text(printableTrackName, pageWidth / 2, 11, {
-    align: "center",
-  });
-
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.text(
-    `${formatLength(trackLength)} × ${formatLength(trackWidth)} track`,
-    pageWidth - margin,
-    11,
-    { align: "right" }
-  );
-
-  // Picking list: deliberately kept on the left of Page 1.
-  pdf.setDrawColor(185, 185, 185);
-  pdf.setLineWidth(0.3);
-  pdf.rect(margin, layoutY, pickingWidth, layoutHeight);
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(10);
-  pdf.text("Picking list", margin + 4, layoutY + 7);
-
-  pdf.setFontSize(8);
-  pdf.text("Item", margin + 4, layoutY + 14);
-  pdf.text("Qty", margin + pickingWidth - 4, layoutY + 14, {
-    align: "right",
-  });
-
-  pdf.setLineWidth(0.2);
-  pdf.line(
-    margin + 4,
-    layoutY + 16,
-    margin + pickingWidth - 4,
-    layoutY + 16
-  );
-
-  const pickingSections: Array<PickingListRow["section"]> = [
-    "Track Pieces",
-    "Markers",
-    "Connectors",
-  ];
-
-  let rowY = layoutY + 22;
-
-  for (const section of pickingSections) {
-    const sectionRows = pickingList.filter(
-      (row) => row.section === section
-    );
-
-    if (sectionRows.length === 0) continue;
-    if (rowY > layoutY + layoutHeight - 5) break;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.text(section, margin + 4, rowY);
-    rowY += 4.5;
-
-    pdf.setFont("helvetica", "normal");
-
-    for (const row of sectionRows) {
-      if (rowY > layoutY + layoutHeight - 5) break;
-
-      pdf.text(row.label, margin + 4, rowY);
-      pdf.setFont("helvetica", "bold");
-      pdf.text(String(row.quantity), margin + pickingWidth - 4, rowY, {
-        align: "right",
-      });
-      pdf.setFont("helvetica", "normal");
-      rowY += 4.5;
-    }
-
-    rowY += 2;
-  }
-
-  // Track layout area.
-  pdf.setDrawColor(75, 75, 75);
-  pdf.setLineWidth(0.4);
-  pdf.rect(layoutX, layoutY, layoutWidth, layoutHeight);
-
-  // One uniform scale is used for both axes, exactly as in the editor.
-  const scale = layoutWidth / trackLength;
-
-  const drawnWidth = trackLength * scale;
-  const drawnHeight = trackWidth * scale;
-  const originX = layoutX;
-  const originY = layoutY;
-
-  const toPdfX = (metres: number) => originX + metres * scale;
-  const toPdfY = (metres: number) => originY + metres * scale;
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(7);
-
-  // Keep the visible edge of ROSTRUM 0.1 px from the actual
-  // track boundary. jsPDF's rotated text uses the text width as part
-  // of the transformed anchor position, so account for that explicitly.
-  const rostrumGap = 0.1322917;
-  const rostrumTextWidth = pdf.getTextWidth("ROSTRUM");
-  const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
-
-  if (rostrum === "top") {
-    pdf.text(
-      "ROSTRUM",
-      originX + drawnWidth / 2,
-      originY - rostrumGap,
-      { align: "center" }
-    );
-  } else if (rostrum === "bottom") {
-    pdf.text(
-      "ROSTRUM",
-      originX + drawnWidth / 2,
-      originY + drawnHeight + rostrumGap + rostrumTextHeight,
-      { align: "center" }
-    );
-  } else if (rostrum === "left") {
-    pdf.text(
-      "ROSTRUM",
-      originX + rostrumTextWidth + rostrumGap,
-      originY + drawnHeight / 2,
-      { angle: 90, align: "right" }
-    );
-  } else {
-    pdf.text(
-      "ROSTRUM",
-      originX + drawnWidth - rostrumTextWidth - rostrumGap,
-      originY + drawnHeight / 2,
-      { angle: 90, align: "left" }
-    );
-  }
-
-  const getPdfPieceLabel = (piece: PlacedPiece) => {
-    if (piece.type === "yellow-marker") return "Yellow Marker";
-    if (piece.type === "red-marker") return "Red Marker";
-    if (piece.type === "oval") return `${formatLength(piece.length)} (W)`;
-    return formatLength(piece.length);
-  };
-
-  const drawPdfLabel = (label: string, x: number, y: number) => {
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
-
-    const paddingX = 1.6;
-    const paddingY = 1.3;
-    const textWidth = pdf.getTextWidth(label);
-    const boxWidth = textWidth + paddingX * 2;
-    const boxHeight = 5.2;
-
-    pdf.setFillColor(255, 255, 255);
-    pdf.setDrawColor(255, 255, 255);
-    pdf.roundedRect(
-      x - boxWidth / 2,
-      y - boxHeight / 2,
-      boxWidth,
-      boxHeight,
-      0.8,
-      0.8,
-      "F"
-    );
-
-    pdf.setTextColor(20, 20, 20);
-    pdf.text(label, x, y + paddingY - 0.2, {
-      align: "center",
-    });
-    pdf.setTextColor(0, 0, 0);
-  };
-
-  // Draw the physical track pieces.
-  for (const piece of pieces) {
-    const centreX = (piece.x / 100) * trackLength;
-    const centreY = (piece.y / 100) * trackWidth;
-
-    if (
-      piece.type === "yellow-marker" ||
-      piece.type === "red-marker"
-    ) {
-      const radius = MARKER_RADIUS_METRES * scale;
-      const [red, green, blue] = hexToRgb(getPrintPieceColour(piece));
-
-      pdf.setFillColor(red, green, blue);
-      pdf.setDrawColor(40, 40, 40);
-      pdf.setLineWidth(0.3);
-      pdf.circle(toPdfX(centreX), toPdfY(centreY), radius, "FD");
-
-      continue;
-    }
-
-    const rotation = (piece.rotation * Math.PI) / 180;
-    const directionX = Math.cos(rotation);
-    const directionY = Math.sin(rotation);
-
-    const halfLength = piece.length / 2;
-    const startX = centreX - halfLength * directionX;
-    const startY = centreY - halfLength * directionY;
-    const endX = centreX + halfLength * directionX;
-    const endY = centreY + halfLength * directionY;
-
-    const [red, green, blue] = hexToRgb(getPrintPieceColour(piece));
-
-    pdf.setDrawColor(red, green, blue);
-    pdf.setLineWidth(Math.max(2.5, 0.20 * scale));
-    pdf.line(
-      toPdfX(startX),
-      toPdfY(startY),
-      toPdfX(endX),
-      toPdfY(endY)
-    );
-
-    const midpointX = (startX + endX) / 2;
-    const midpointY = (startY + endY) / 2;
-    const normalisedRotation =
-      ((piece.rotation % 360) + 360) % 360;
-    const horizontal =
-      normalisedRotation === 0 || normalisedRotation === 180;
-
-    // The track's vertical centreline divides the map into left and right.
-    // Horizontal pieces are always labelled above.
-    const trackCentreX = trackLength / 2;
-    // Leave a clear visible gap so the larger labels never touch the track.
-    const labelGap = 0.70;
-
-    let labelX = midpointX;
-    let labelY = midpointY;
-
-    if (horizontal) {
-      labelY -= labelGap;
-    } else if (midpointX < trackCentreX) {
-      labelX -= labelGap;
-    } else {
-      labelX += labelGap;
-    }
-
-    drawPdfLabel(
-      getPdfPieceLabel(piece),
-      toPdfX(labelX),
-      toPdfY(labelY)
-    );
-
-    // Ovals are represented by the straight centreline plus a
-    // rounded/hairpin end at the "end" endpoint.
-    if (piece.type === "oval") {
-      const radius = 0.10 * scale;
-      const endPdfX = toPdfX(endX);
-      const endPdfY = toPdfY(endY);
-      const startAngle = (piece.rotation + 90) % 360;
-      const endAngle = (piece.rotation + 270) % 360;
-
-      pdf.setLineWidth(Math.max(1.6, 0.12 * scale));
-      const points: Array<[number, number]> = [];
-      const startRadians = (startAngle * Math.PI) / 180;
-      const endRadians = (endAngle * Math.PI) / 180;
-
-      for (let step = 0; step <= 24; step += 1) {
-        const angle =
-          startRadians + ((endRadians - startRadians) * step) / 24;
-        points.push([
-          endPdfX + radius * Math.cos(angle),
-          endPdfY + radius * Math.sin(angle),
-        ]);
-      }
-
-      for (let step = 1; step < points.length; step += 1) {
-        pdf.line(
-          points[step - 1][0],
-          points[step - 1][1],
-          points[step][0],
-          points[step][1]
-        );
-      }
-    }
-  }
-
-  pdf.save("track-layout.pdf");
-}
-
 export default function TrackDesigner() {
   
   const [user, setUser] = useState<User | null>(null);
@@ -460,7 +91,6 @@ export default function TrackDesigner() {
   const [trackWidth, setTrackWidth] = useState(8);
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
   const [settingsOpen, setSettingsOpen] = useState(true);
-  const [pickingListOpen, setPickingListOpen] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -483,6 +113,8 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
+  const [trackVisibility, setTrackVisibility] = useState<TrackVisibility>("private");
+  const [readOnly, setReadOnly] = useState(false);
   
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -578,11 +210,17 @@ useEffect(() => {
 
       const data = trackSnapshot.data();
 
-      if (data.ownerId !== currentUser.uid) {
+      const isOwner = data.ownerId === currentUser.uid;
+      const visibility: TrackVisibility =
+        data.visibility === "public" ? "public" : "private";
+
+      if (!isOwner && visibility !== "public") {
         setTrackLoadError("You do not have permission to open this track.");
         return;
       }
 
+      setReadOnly(!isOwner);
+      setTrackVisibility(visibility);
       setTrackId(trackSnapshot.id);
       setDesignName(data.name ?? "");
       setTrackLength(Number(data.trackLength) || 12);
@@ -736,6 +374,11 @@ type ConnectorRequirements = {
   straightJoin: number;
 };
 
+type PickingListRow = {
+  key: string;
+  label: string;
+  quantity: number;
+};
 
 type ConnectionEndpoint = {
   instanceId: string;
@@ -896,36 +539,6 @@ function calculateConnectorRequirements(
   return requirements;
 }
 
-const TRACK_PRINT_COLOURS: Record<string, string> = {
-  "1": "#2563eb",
-  "1.5": "#16a34a",
-  "2": "#0891b2",
-  "2.5": "#7c3aed",
-  "3": "#ea580c",
-  "3.5": "#0f766e",
-  "4": "#4338ca",
-  "5": "#92400e",
-  "6": "#db2777",
-  "7": "#1d4ed8",
-  "8": "#4d7c0f",
-};
-
-const PRINT_COLOUR_PALETTE = [
-  "#2563eb",
-  "#16a34a",
-  "#0891b2",
-  "#7c3aed",
-  "#ea580c",
-  "#0f766e",
-  "#4338ca",
-  "#92400e",
-  "#db2777",
-  "#1d4ed8",
-  "#4d7c0f",
-];
-
-
-
 function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
@@ -975,7 +588,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
         key: `straight-${length}`,
         label: `${formatLength(length)} Straight`,
         quantity,
-        section: "Track Pieces",
       });
     });
 
@@ -986,7 +598,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
         key: `oval-${length}`,
         label: `${formatLength(length)} (W)`,
         quantity,
-        section: "Track Pieces",
       });
     });
 
@@ -995,7 +606,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "yellow-marker",
       label: "Yellow Marker",
       quantity: yellowMarker,
-      section: "Markers",
     });
   }
 
@@ -1004,7 +614,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "red-marker",
       label: "Red Marker",
       quantity: redMarker,
-      section: "Markers",
     });
   }
 
@@ -1013,7 +622,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "t-piece",
       label: "T-Piece",
       quantity: connectorRequirements.tPiece,
-      section: "Connectors",
     });
   }
 
@@ -1022,7 +630,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "forty-five",
       label: "45°",
       quantity: connectorRequirements.fortyFive,
-      section: "Connectors",
     });
   }
 
@@ -1031,7 +638,6 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "straight-join",
       label: "Straight Join",
       quantity: connectorRequirements.straightJoin,
-      section: "Connectors",
     });
   }
 
@@ -2179,6 +1785,8 @@ function updateDragPreview(clientX: number, clientY: number) {
 }
 
 function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
+  if (readOnly) return;
+
   event.preventDefault();
   setSelectedPieceId(null);
   setDraggingPiece(piece);
@@ -2187,6 +1795,8 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
 }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
+    if (readOnly) return;
+
     event.stopPropagation();
     event.preventDefault();
     setSelectedPieceId(instanceId);
@@ -2199,7 +1809,7 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
 }
 
 function rotateSelected(direction: -1 | 1) {
-  if (!selectedPieceId) return;
+  if (readOnly || !selectedPieceId) return;
 
   recordHistory();
 
@@ -2217,6 +1827,7 @@ function rotateSelected(direction: -1 | 1) {
 
 function changeSelectedLength(direction: -1 | 1) {
   if (
+    readOnly ||
     !selectedPieceId ||
     !selectedPiece ||
 selectedPiece.type === "yellow-marker" ||
@@ -2248,7 +1859,7 @@ setPlacedPieces((current) =>
   }
 
 function deleteSelected() {
-  if (!selectedPieceId) return;
+  if (readOnly || !selectedPieceId) return;
 
   recordHistory();
 
@@ -2259,7 +1870,7 @@ function deleteSelected() {
   }
 
 function undo() {
-  if (undoStack.length === 0) return;
+  if (readOnly || undoStack.length === 0) return;
 
   const previousState = undoStack[undoStack.length - 1];
 
@@ -2270,7 +1881,7 @@ function undo() {
 }
 
 function redo() {
-  if (redoStack.length === 0) return;
+  if (readOnly || redoStack.length === 0) return;
 
   const nextState = redoStack[redoStack.length - 1];
 
@@ -2298,6 +1909,13 @@ async function saveTrackDesign() {
     return;
   }
 
+  if (readOnly) {
+    setSaveMessage(
+      "This is a public track and can only be viewed here. Make a copy to edit it."
+    );
+    return;
+  }
+
   setSaving(true);
   setSaveMessage("");
 
@@ -2310,6 +1928,7 @@ async function saveTrackDesign() {
       rostrum,
       trackSetId: selectedSetId,
       placedPieces,
+      visibility: trackVisibility,
       updatedAt: serverTimestamp(),
     };
 
@@ -2486,86 +2105,41 @@ setSnapIndicator(null);
   </div>
 
   <div className="designer-toolbar-actions">
-    <input
-      className="design-name-input"
-      type="text"
-      placeholder="Name this track design"
-      value={designName}
-      onChange={(event) => {
-        setDesignName(event.target.value);
-        setSaveMessage("");
-      }}
-    />
+    {readOnly ? (
+      <div className="public-track-badge" role="status">
+        Public track · View only
+      </div>
+    ) : (
+      <>
+        <input
+          className="design-name-input"
+          type="text"
+          placeholder="Name this track design"
+          value={designName}
+          onChange={(event) => {
+            setDesignName(event.target.value);
+            setSaveMessage("");
+          }}
+        />
 
-    <button
-      className="save-design-button"
-      type="button"
-      style={{
-        height: "50px",
-        boxSizing: "border-box",
-      }}
-      onClick={saveTrackDesign}
-      disabled={saving}
-    >
-{saving
-  ? "Saving..."
-  : trackId
-    ? "Save Changes"
-    : "Save Track"}
-    </button>
+        <button
+          className="save-design-button"
+          type="button"
+          onClick={saveTrackDesign}
+          disabled={saving}
+        >
+          {saving
+            ? "Saving..."
+            : trackId
+              ? "Save Changes"
+              : "Save Track"}
+        </button>
+      </>
+    )}
     
-    <button
-      type="button"
-      onClick={() =>
-        exportTrackLayoutPdf(
-          designName,
-          safeLength,
-          safeWidth,
-          rostrum,
-          placedPieces,
-          pickingList
-        )
-      }
-      disabled={placedPieces.length === 0}
-      style={{
-        height: "50px",
-        boxSizing: "border-box",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "7px",
-        minHeight: "38px",
-        padding: "9px 15px",
-        borderRadius: "9px",
-        border: "1px solid #1d4ed8",
-        background: placedPieces.length === 0 ? "#e5e7eb" : "#2563eb",
-        color: placedPieces.length === 0 ? "#9ca3af" : "#ffffff",
-        cursor: placedPieces.length === 0 ? "not-allowed" : "pointer",
-        fontWeight: 700,
-        boxShadow:
-          placedPieces.length === 0
-            ? "none"
-            : "0 2px 5px rgba(37, 99, 235, 0.22)",
-      }}
-      title={
-        placedPieces.length === 0
-          ? "Add track pieces before exporting"
-          : "Export the track layout as a PDF"
-      }
-    >
-      <span aria-hidden="true" style={{ fontSize: "1rem", lineHeight: 1 }}>
-        📄
-      </span>
-      Export PDF
-    </button>
-
     <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
-      style={{
-        height: "50px",
-        boxSizing: "border-box",
-      }}
     >
       ⚙ Settings
     </button>
@@ -2593,6 +2167,7 @@ setSnapIndicator(null);
               Track length
               <div className="input-with-unit">
                 <input type="number" min="1" max="50" step="0.1" value={trackLength}
+                  disabled={readOnly}
                   onChange={(e) => setTrackLength(Number(e.target.value))} />
                 <span>m</span>
               </div>
@@ -2602,6 +2177,7 @@ setSnapIndicator(null);
               Track width
               <div className="input-with-unit">
                 <input type="number" min="1" max="50" step="0.1" value={trackWidth}
+                  disabled={readOnly}
                   onChange={(e) => setTrackWidth(Number(e.target.value))} />
                 <span>m</span>
               </div>
@@ -2613,12 +2189,38 @@ setSnapIndicator(null);
                 {(["top", "bottom", "left", "right"] as RostrumPosition[]).map((position) => (
                   <button type="button" key={position}
                     className={rostrum === position ? "active" : ""}
-                    onClick={() => setRostrum(position)}>
+                    onClick={() => setRostrum(position)}
+                    disabled={readOnly}>
                     {position}
                   </button>
                 ))}
               </div>
             </fieldset>
+
+            {!readOnly && (
+              <fieldset className="visibility-picker">
+                <legend>Who can view this track?</legend>
+                <div className="visibility-options">
+                  <button
+                    type="button"
+                    className={trackVisibility === "private" ? "active" : ""}
+                    onClick={() => setTrackVisibility("private")}
+                  >
+                    Private
+                  </button>
+                  <button
+                    type="button"
+                    className={trackVisibility === "public" ? "active" : ""}
+                    onClick={() => setTrackVisibility("public")}
+                  >
+                    Public
+                  </button>
+                </div>
+                <span className="visibility-help">
+                  Public tracks can be viewed by other signed-in users. Private tracks are only available to you.
+                </span>
+              </fieldset>
+            )}
           </div>
         </section>
       )}
@@ -2654,6 +2256,7 @@ setSnapIndicator(null);
               <label className="track-set-select">
                 Track set
                 <select value={selectedSetId}
+                  disabled={readOnly}
                   onChange={(e) => {
                     setSelectedSetId(e.target.value);
                     setSelectedPieceId(null);
@@ -2667,6 +2270,7 @@ setSnapIndicator(null);
               <div className="designer-piece-list">
                 {selectedSet?.pieces.map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
+                    disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
 <div className={`designer-piece-graphic ${piece.type}`}>
   {piece.type === "straight" && (
@@ -2838,90 +2442,35 @@ boundaryViolations.length === 0 ? (
     background: "rgba(255, 255, 255, 0.72)",
   }}
 >
-  <button
-    type="button"
-    onClick={() => setPickingListOpen((open) => !open)}
-    aria-expanded={pickingListOpen}
-    style={{
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      width: "100%",
-      padding: 0,
-      margin: "0 0 8px",
-      border: 0,
-      background: "transparent",
-      color: "inherit",
-      cursor: "pointer",
-      font: "inherit",
-      textAlign: "left",
-    }}
-  >
-    <strong>Picking list</strong>
-    <span
-      aria-hidden="true"
-      style={{
-        fontSize: "0.85rem",
-        opacity: 0.65,
-        transform: pickingListOpen ? "rotate(180deg)" : "rotate(0deg)",
-        transition: "transform 120ms ease",
-      }}
-    >
-      ▼
-    </span>
-  </button>
+  <strong style={{ display: "block", marginBottom: "8px" }}>
+    Picking list
+  </strong>
 
-  {pickingListOpen && (
-  <>
   {pickingList.length === 0 ? (
     <span style={{ fontSize: "0.9rem", opacity: 0.7 }}>
       Add track pieces to build the picking list.
     </span>
   ) : (
-    <div style={{ fontSize: "0.9rem" }}>
-      {(["Track Pieces", "Markers", "Connectors"] as const).map(
-        (section) => {
-          const sectionRows = pickingList.filter(
-            (row) => row.section === section
-          );
-
-          if (sectionRows.length === 0) return null;
-
-          return (
-            <div key={section} style={{ marginBottom: "10px" }}>
-              <strong
-                style={{
-                  display: "block",
-                  marginBottom: "4px",
-                }}
-              >
-                {section}
-              </strong>
-
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr auto",
-                  gap: "4px 16px",
-                }}
-              >
-                {sectionRows.map((row) => (
-                  <div key={row.key} style={{ display: "contents" }}>
-                    <span>{row.label}</span>
-                    <strong>{row.quantity}</strong>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        }
-      )}
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr auto",
+        gap: "4px 16px",
+        fontSize: "0.9rem",
+      }}
+    >
+      {pickingList.map((row) => (
+        <div
+          key={row.key}
+          style={{ display: "contents" }}
+        >
+          <span>{row.label}</span>
+          <strong>{row.quantity}</strong>
+        </div>
+      ))}
     </div>
   )}
-  </>
-  )}
 </div>
-
 
 <div className="piece-controls">
   <div className="piece-controls-info">
@@ -2960,7 +2509,7 @@ selectedPiece.type === "red-marker"
         type="button"
         className="history-button"
         onClick={undo}
-        disabled={undoStack.length === 0}
+        disabled={readOnly || undoStack.length === 0}
         title="Undo last change"
       >
         ↶ <span>Undo</span>
@@ -2970,7 +2519,7 @@ selectedPiece.type === "red-marker"
         type="button"
         className="history-button"
         onClick={redo}
-        disabled={redoStack.length === 0}
+        disabled={readOnly || redoStack.length === 0}
         title="Redo last undone change"
       >
         ↷ <span>Redo</span>
@@ -2994,7 +2543,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => changeSelectedLength(-1)}
-        disabled={!selectedPiece || atSmallestLength}
+        disabled={readOnly ||!selectedPiece || atSmallestLength}
         title="Use the next shorter available piece"
       >
         − <span>Length</span>
@@ -3003,7 +2552,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => changeSelectedLength(1)}
-        disabled={!selectedPiece || atLargestLength}
+        disabled={readOnly ||!selectedPiece || atLargestLength}
         title="Use the next longer available piece"
       >
         + <span>Length</span>
@@ -3014,7 +2563,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => rotateSelected(-1)}
-        disabled={!selectedPiece}
+        disabled={readOnly || !selectedPiece}
         title="Rotate anti-clockwise 45 degrees"
       >
         ↺ <span>45°</span>
@@ -3023,7 +2572,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => rotateSelected(1)}
-        disabled={!selectedPiece}
+        disabled={readOnly || !selectedPiece}
         title="Rotate clockwise 45 degrees"
       >
         ↻ <span>45°</span>
@@ -3034,7 +2583,7 @@ selectedPiece.type === "red-marker"
       type="button"
       className="delete-piece-button"
       onClick={deleteSelected}
-      disabled={!selectedPiece}
+      disabled={readOnly || !selectedPiece}
       title="Delete selected piece"
     >
       🗑 <span>Delete</span>
