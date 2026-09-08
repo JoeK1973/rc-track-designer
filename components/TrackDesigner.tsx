@@ -723,7 +723,87 @@ function snapYellowMarkerPosition(
     rotation: piece.rotation,
     target: closest.target,
   };
-}  
+}
+
+function snapRedMarkerPosition(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
+  otherPieces: PlacedPiece[]
+) {
+  const SNAP_DISTANCE_METRES = 0.35;
+
+  const markerCentre = {
+    x: (piece.x / 100) * safeLength,
+    y: (piece.y / 100) * safeWidth,
+  };
+
+  let closest:
+    | {
+        distance: number;
+        x: number;
+        y: number;
+        target: CanvasPoint;
+      }
+    | null = null;
+
+  for (const otherPiece of otherPieces) {
+    if (otherPiece.type !== "oval") {
+      continue;
+    }
+
+    const [, ovalEnd] = getPieceEndpoints(otherPiece);
+
+    const ovalAngle =
+      (otherPiece.rotation * Math.PI) / 180;
+
+    const direction = {
+      x: Math.cos(ovalAngle),
+      y: Math.sin(ovalAngle),
+    };
+
+    const candidateCentre = {
+      x: ovalEnd.x + direction.x * MARKER_RADIUS_METRES,
+      y: ovalEnd.y + direction.y * MARKER_RADIUS_METRES,
+    };
+
+    const distance = distanceBetween(
+      markerCentre,
+      candidateCentre
+    );
+
+    if (
+      distance <= SNAP_DISTANCE_METRES &&
+      (!closest || distance < closest.distance)
+    ) {
+      closest = {
+        distance,
+        x: candidateCentre.x,
+        y: candidateCentre.y,
+        target: ovalEnd,
+      };
+    }
+  }
+
+  if (!closest) {
+    return {
+      x: piece.x,
+      y: piece.y,
+      rotation: piece.rotation,
+      target: null,
+    };
+  }
+
+  const snappedPosition = metresToCanvasPoint({
+    x: closest.x,
+    y: closest.y,
+  });
+
+  return {
+    ...snappedPosition,
+    rotation: piece.rotation,
+    target: closest.target,
+  };
+}
+  
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
@@ -738,13 +818,15 @@ function snapPiecePosition(
     };
   }
 
-  if (piece.type === "red-marker") {
-    return {
-      x: piece.x,
-      y: piece.y,
-      rotation: piece.rotation,
-    };
-  }
+if (piece.type === "red-marker") {
+  const snapped = snapRedMarkerPosition(piece, otherPieces);
+
+  return {
+    x: snapped.x,
+    y: snapped.y,
+    rotation: snapped.rotation,
+  };
+}
 
   const SNAP_DISTANCE_METRES = 0.35;
 
@@ -844,9 +926,10 @@ function findSnapTarget(
     return snapped.target;
   }
 
-  if (piece.type === "red-marker") {
-    return null;
-  }
+if (piece.type === "red-marker") {
+  const snapped = snapRedMarkerPosition(piece, otherPieces);
+  return snapped.target;
+}
   const SNAP_DISTANCE_METRES = 0.35;
 
   const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
