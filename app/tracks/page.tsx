@@ -445,6 +445,7 @@ export default function TracksPage() {
             className="tracks-export-button"
             onClick={() => {
               setError("");
+              setSelectedTrackIds(new Set());
               setExportMode(true);
             }}
             disabled={tracks.length === 0 || exporting}
@@ -496,10 +497,11 @@ export default function TracksPage() {
               onClick={() => {
                 setSelectedTrackIds(new Set());
                 setExportMode(false);
+                setError("");
               }}
               disabled={exporting}
             >
-              Cancel
+              Exit export mode
             </button>
           </div>
         </div>
