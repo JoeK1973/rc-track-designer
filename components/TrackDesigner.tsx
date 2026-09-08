@@ -96,7 +96,7 @@ const [measurementSnapPoint, setMeasurementSnapPoint] =
   useState<CanvasPoint | null>(null);
 const [undoStack, setUndoStack] = useState<PlacedPiece[][]>([]);
 const [redoStack, setRedoStack] = useState<PlacedPiece[][]>([]);
-
+const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
@@ -761,6 +761,23 @@ const disconnectedEndpoints = useMemo(
   () => new Set(disconnectedEndpoints.map(({ instanceId }) => instanceId)),
   [disconnectedEndpoints]
 );
+
+function selectNextValidationIssue() {
+  if (disconnectedEndpoints.length === 0) return;
+
+  const nextIndex =
+    validationSelectionIndex % disconnectedEndpoints.length;
+
+  setSelectedPieceId(disconnectedEndpoints[nextIndex].instanceId);
+
+  setValidationSelectionIndex(
+    (current) => (current + 1) % disconnectedEndpoints.length
+  );
+}
+
+useEffect(() => {
+  setValidationSelectionIndex(0);
+}, [disconnectedEndpoints.length]);
   
 function updateDragPreview(clientX: number, clientY: number) {
   if (!draggingPiece) return;
@@ -1297,17 +1314,24 @@ setSnapIndicator(null);
         )}
       </span>
 
-      <small>
-        {disconnectedEndpoints.length > 0 &&
-          "Click a red ! marker to select the affected piece."}
+<small>
+  {disconnectedEndpoints.length > 0 && (
+    <button
+      type="button"
+      className="validation-action"
+      onClick={selectNextValidationIssue}
+    >
+      Click here to select the next disconnected end
+    </button>
+  )}
 
-        {disconnectedEndpoints.length > 0 &&
-          collidingPieceIds.length > 0 &&
-          " "}
+  {disconnectedEndpoints.length > 0 &&
+    collidingPieceIds.length > 0 &&
+    " "}
 
-        {collidingPieceIds.length > 0 &&
-          "Move highlighted pieces apart to remove overlaps."}
-      </small>
+  {collidingPieceIds.length > 0 &&
+    "Move highlighted pieces apart to remove overlaps."}
+</small>
     </>
   )}
 </div>
