@@ -274,6 +274,16 @@ export default function TracksPage() {
   const [exportMode, setExportMode] = useState(false);
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+  useEffect(() => {
+    const requestedTrackId = new URLSearchParams(window.location.search).get("track");
+
+    if (requestedTrackId) {
+      window.location.replace(
+        `/designer?track=${encodeURIComponent(requestedTrackId)}`
+      );
+    }
+  }, []);
+
 
   useEffect(() => {
     let unsubscribeTracks: (() => void) | undefined;
@@ -591,12 +601,15 @@ export default function TracksPage() {
               </div>
 
 <div className="saved-track-card-footer">
-  <Link
-    href={`/designer?track=${track.id}`}
+  <a
+    href={`/designer?track=${encodeURIComponent(track.id)}`}
     className="saved-track-open-button"
+    onClick={(event) => {
+      event.stopPropagation();
+    }}
   >
     Open track
-  </Link>
+  </a>
 
   <button
     type="button"
