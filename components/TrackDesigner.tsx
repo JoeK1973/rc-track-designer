@@ -67,6 +67,12 @@ type BoundaryViolation = {
   amount: number;
 };
 
+type PickingListRow = {
+  key: string;
+  label: string;
+  quantity: number;
+};
+
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 function isHorizontal(rotation: number) {
@@ -82,6 +88,27 @@ function labelPosition(piece: { x: number; rotation?: number }) {
   return piece.x < 50 ? "left" : "right";
 }
 
+
+function getTrackPrintColour(length: number): string {
+  const roundedLength = Math.round(length * 100) / 100;
+  const mappedColour = TRACK_PRINT_COLOURS[String(roundedLength)];
+
+  if (mappedColour) return mappedColour;
+
+  const paletteIndex =
+    Math.abs(Math.round(roundedLength * 100)) % PRINT_COLOUR_PALETTE.length;
+
+  return PRINT_COLOUR_PALETTE[paletteIndex];
+}
+
+function getPrintPieceColour(
+  piece: Pick<Piece, "type" | "length">
+): string {
+  if (piece.type === "yellow-marker") return "#facc15";
+  if (piece.type === "red-marker") return "#dc2626";
+
+  return getTrackPrintColour(piece.length);
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
@@ -585,11 +612,6 @@ type ConnectorRequirements = {
   straightJoin: number;
 };
 
-type PickingListRow = {
-  key: string;
-  label: string;
-  quantity: number;
-};
 
 type ConnectionEndpoint = {
   instanceId: string;
@@ -778,24 +800,7 @@ const PRINT_COLOUR_PALETTE = [
   "#4d7c0f",
 ];
 
-function getTrackPrintColour(length: number): string {
-  const roundedLength = Math.round(length * 100) / 100;
-  const mappedColour = TRACK_PRINT_COLOURS[String(roundedLength)];
 
-  if (mappedColour) return mappedColour;
-
-  const paletteIndex =
-    Math.abs(Math.round(roundedLength * 100)) % PRINT_COLOUR_PALETTE.length;
-
-  return PRINT_COLOUR_PALETTE[paletteIndex];
-}
-
-function getPrintPieceColour(piece: Pick<Piece, "type" | "length">): string {
-  if (piece.type === "yellow-marker") return "#facc15";
-  if (piece.type === "red-marker") return "#dc2626";
-
-  return getTrackPrintColour(piece.length);
-}
 
 function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
   const straightLengths = new Map<number, number>();
