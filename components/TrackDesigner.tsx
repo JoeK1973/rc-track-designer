@@ -152,8 +152,8 @@ function exportTrackLayoutPdf(
   const pageHeight = pdf.internal.pageSize.getHeight();
 
   const margin = 10;
-  const pickingWidth = 58;
-  const gap = 6;
+  const pickingWidth = 45;
+  const gap = 5;
 
   const layoutX = margin + pickingWidth + gap;
   const layoutY = 18;
@@ -232,30 +232,79 @@ function exportTrackLayoutPdf(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(7);
 
+  const rostrumGap = 2.5;
+
   if (rostrum === "top") {
-    pdf.text("ROSTRUM", originX + drawnWidth / 2, originY - 3, {
+    pdf.text("ROSTRUM", originX + drawnWidth / 2, originY - rostrumGap, {
       align: "center",
     });
   } else if (rostrum === "bottom") {
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth / 2,
-      originY + drawnHeight + 6,
+      originY + drawnHeight + rostrumGap + 2,
       { align: "center" }
     );
   } else if (rostrum === "left") {
-    pdf.text("ROSTRUM", originX - 4, originY + drawnHeight / 2, {
-      angle: 90,
-      align: "center",
-    });
+    pdf.text(
+      "ROSTRUM",
+      layoutX - rostrumGap,
+      originY + drawnHeight / 2,
+      {
+        angle: 90,
+        align: "center",
+      }
+    );
   } else {
     pdf.text(
       "ROSTRUM",
-      originX + drawnWidth + 4,
+      layoutX + drawnWidth + rostrumGap,
       originY + drawnHeight / 2,
       { angle: 90, align: "center" }
     );
   }
+
+  const getPdfPieceLabel = (piece: PlacedPiece) => {
+    if (piece.type === "yellow-marker") return "Yellow Marker";
+    if (piece.type === "red-marker") return "Red Marker";
+    if (piece.type === "oval") return `${formatLength(piece.length)} (W)`;
+    return formatLength(piece.length);
+  };
+
+  const drawPdfLabel = (
+    label: string,
+    x: number,
+    y: number,
+    angle = 0
+  ) => {
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(5.5);
+
+    const paddingX = 1.4;
+    const paddingY = 1.1;
+    const textWidth = pdf.getTextWidth(label);
+    const boxWidth = textWidth + paddingX * 2;
+    const boxHeight = 3.8;
+
+    pdf.setFillColor(255, 255, 255);
+    pdf.setDrawColor(255, 255, 255);
+    pdf.roundedRect(
+      x - boxWidth / 2,
+      y - boxHeight / 2,
+      boxWidth,
+      boxHeight,
+      0.8,
+      0.8,
+      "F"
+    );
+
+    pdf.setTextColor(20, 20, 20);
+    pdf.text(label, x, y + paddingY - 0.2, {
+      angle,
+      align: "center",
+    });
+    pdf.setTextColor(0, 0, 0);
+  };
 
   // Draw the physical track pieces.
   for (const piece of pieces) {
@@ -273,6 +322,12 @@ function exportTrackLayoutPdf(
       pdf.setDrawColor(40, 40, 40);
       pdf.setLineWidth(0.3);
       pdf.circle(toPdfX(centreX), toPdfY(centreY), radius, "FD");
+
+      drawPdfLabel(
+        getPdfPieceLabel(piece),
+        toPdfX(centreX),
+        toPdfY(centreY) - radius - 2.5
+      );
       continue;
     }
 
@@ -295,6 +350,18 @@ function exportTrackLayoutPdf(
       toPdfY(startY),
       toPdfX(endX),
       toPdfY(endY)
+    );
+
+    const midpointX = (startX + endX) / 2;
+    const midpointY = (startY + endY) / 2;
+    const normalX = -directionY;
+    const normalY = directionX;
+    const labelOffset = 0.18;
+
+    drawPdfLabel(
+      getPdfPieceLabel(piece),
+      toPdfX(midpointX + normalX * labelOffset),
+      toPdfY(midpointY + normalY * labelOffset)
     );
 
     // Ovals are represented by the straight centreline plus a
