@@ -1,12 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  onAuthStateChanged,
-  sendEmailVerification,
-  type User,
-} from "firebase/auth";
+import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   collection,
   deleteDoc,
@@ -19,10 +15,12 @@ import {
 
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
+import { formatLength } from "@/lib/formatLength";
+import * as XLSX from "xlsx";
 
 type PreviewPiece = {
   instanceId: string;
-  type: "straight" | "oval";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
   rotation: number;
   x: number;
@@ -33,6 +31,7 @@ type TrackDesign = {
   id: string;
   name: string;
   ownerId: string;
+  visibility?: "private" | "public";
   trackLength: number;
   trackWidth: number;
   rostrum: string;
@@ -45,6 +44,430 @@ type TrackDesign = {
     toDate?: () => Date;
   };
 };
+
+
+type CanvasPoint = { x: number; y: number };
+
+type PickingListRow = {
+  key: string;
+  label: string;
+  quantity: number;
+};
+
+type ConnectionEndpoint = {
+  instanceId: string;
+  piece: PreviewPiece;
+  endpoint: CanvasPoint;
+};
+
+type ConnectionNode = {
+  endpoints: ConnectionEndpoint[];
+  point: CanvasPoint;
+};
+
+function distanceBetween(a: CanvasPoint, b: CanvasPoint) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function getPieceEndpoints(
+  piece: PreviewPiece,
+  trackLength: number,
+  trackWidth: number
+): [CanvasPoint, CanvasPoint] {
+  const centreX = (piece.x / 100) * trackLength;
+  const centreY = (piece.y / 100) * trackWidth;
+
+  if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+    const centre = { x: centreX, y: centreY };
+    return [centre, centre];
+  }
+
+  const angle = (piece.rotation * Math.PI) / 180;
+  const halfLength = Number(piece.length) / 2;
+
+  return [
+    {
+      x: centreX - Math.cos(angle) * halfLength,
+      y: centreY - Math.sin(angle) * halfLength,
+    },
+    {
+      x: centreX + Math.cos(angle) * halfLength,
+      y: centreY + Math.sin(angle) * halfLength,
+    },
+  ];
+}
+
+function getRequiredEndpoints(
+  piece: PreviewPiece,
+  trackLength: number,
+  trackWidth: number
+): CanvasPoint[] {
+  if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+    return [];
+  }
+
+  const [start, end] = getPieceEndpoints(piece, trackLength, trackWidth);
+  return piece.type === "straight" ? [start, end] : [start];
+}
+
+function findConnectionNodes(
+  pieces: PreviewPiece[],
+  trackLength: number,
+  trackWidth: number
+): ConnectionNode[] {
+  const tolerance = 0.35;
+
+  const endpoints: ConnectionEndpoint[] = pieces.flatMap((piece) =>
+    getRequiredEndpoints(piece, trackLength, trackWidth).map((endpoint) => ({
+      instanceId: piece.instanceId,
+      piece,
+      endpoint,
+    }))
+  );
+
+  const nodes: ConnectionNode[] = [];
+
+  for (const current of endpoints) {
+    const existing = nodes.find((node) =>
+      node.endpoints.some(
+        (item) =>
+          item.instanceId !== current.instanceId &&
+          distanceBetween(item.endpoint, current.endpoint) <= tolerance
+      )
+    );
+
+    if (!existing) {
+      nodes.push({
+        endpoints: [current],
+        point: { ...current.endpoint },
+      });
+      continue;
+    }
+
+    existing.endpoints.push(current);
+    existing.point = {
+      x:
+        existing.endpoints.reduce(
+          (sum, item) => sum + item.endpoint.x,
+          0
+        ) / existing.endpoints.length,
+      y:
+        existing.endpoints.reduce(
+          (sum, item) => sum + item.endpoint.y,
+          0
+        ) / existing.endpoints.length,
+    };
+  }
+
+  return nodes.filter(
+    (node) =>
+      new Set(node.endpoints.map((item) => item.instanceId)).size >= 2
+  );
+}
+
+function getConnectionDirection(
+  item: ConnectionEndpoint,
+  trackLength: number,
+  trackWidth: number
+): CanvasPoint {
+  const centre = {
+    x: (item.piece.x / 100) * trackLength,
+    y: (item.piece.y / 100) * trackWidth,
+  };
+
+  const dx = centre.x - item.endpoint.x;
+  const dy = centre.y - item.endpoint.y;
+  const length = Math.hypot(dx, dy);
+
+  if (length === 0) return { x: 0, y: 0 };
+
+  return { x: dx / length, y: dy / length };
+}
+
+function angleBetweenDirections(a: CanvasPoint, b: CanvasPoint) {
+  const lengthA = Math.hypot(a.x, a.y);
+  const lengthB = Math.hypot(b.x, b.y);
+
+  if (lengthA === 0 || lengthB === 0) return 0;
+
+  const cosine = Math.max(
+    -1,
+    Math.min(
+      1,
+      (a.x * b.x + a.y * b.y) / (lengthA * lengthB)
+    )
+  );
+
+  return Math.acos(cosine) * (180 / Math.PI);
+}
+
+function calculateConnectorRequirements(
+  pieces: PreviewPiece[],
+  trackLength: number,
+  trackWidth: number
+) {
+  const requirements = {
+    tPiece: 0,
+    fortyFive: 0,
+    straightJoin: 0,
+  };
+
+  for (const node of findConnectionNodes(
+    pieces,
+    trackLength,
+    trackWidth
+  )) {
+    const uniquePieces = Array.from(
+      new Map(
+        node.endpoints.map((item) => [item.instanceId, item])
+      ).values()
+    );
+
+    if (uniquePieces.length === 3) {
+      requirements.tPiece += 1;
+      continue;
+    }
+
+    if (uniquePieces.length !== 2) continue;
+
+    const angle = angleBetweenDirections(
+      getConnectionDirection(
+        uniquePieces[0],
+        trackLength,
+        trackWidth
+      ),
+      getConnectionDirection(
+        uniquePieces[1],
+        trackLength,
+        trackWidth
+      )
+    );
+
+    if (Math.abs(angle - 180) <= 10) {
+      requirements.straightJoin += 1;
+    } else if (Math.abs(angle - 135) <= 10) {
+      requirements.fortyFive += 1;
+    }
+  }
+
+  return requirements;
+}
+
+function calculatePickingList(
+  pieces: PreviewPiece[],
+  trackLength: number,
+  trackWidth: number
+): PickingListRow[] {
+  const straightLengths = new Map<number, number>();
+  const ovalLengths = new Map<number, number>();
+  let yellowMarker = 0;
+  let redMarker = 0;
+
+  for (const piece of pieces) {
+    const length = Number(piece.length);
+
+    if (
+      piece.type === "straight" &&
+      Number.isFinite(length) &&
+      length > 0
+    ) {
+      straightLengths.set(
+        length,
+        (straightLengths.get(length) ?? 0) + 1
+      );
+    } else if (
+      piece.type === "oval" &&
+      Number.isFinite(length) &&
+      length > 0
+    ) {
+      ovalLengths.set(
+        length,
+        (ovalLengths.get(length) ?? 0) + 1
+      );
+    } else if (piece.type === "yellow-marker") {
+      yellowMarker += 1;
+    } else if (piece.type === "red-marker") {
+      redMarker += 1;
+    }
+  }
+
+  const connectors = calculateConnectorRequirements(
+    pieces,
+    trackLength,
+    trackWidth
+  );
+
+  const rows: PickingListRow[] = [];
+
+  Array.from(straightLengths.entries())
+    .sort(([a], [b]) => a - b)
+    .forEach(([length, quantity]) =>
+      rows.push({
+        key: `straight-${length}`,
+        label: `${formatLength(length)} Straight`,
+        quantity,
+      })
+    );
+
+  Array.from(ovalLengths.entries())
+    .sort(([a], [b]) => a - b)
+    .forEach(([length, quantity]) =>
+      rows.push({
+        key: `oval-${length}`,
+        label: `${formatLength(length)} (W)`,
+        quantity,
+      })
+    );
+
+  if (yellowMarker > 0) {
+    rows.push({
+      key: "yellow-marker",
+      label: "Yellow Marker",
+      quantity: yellowMarker,
+    });
+  }
+
+  if (redMarker > 0) {
+    rows.push({
+      key: "red-marker",
+      label: "Red Marker",
+      quantity: redMarker,
+    });
+  }
+
+  if (connectors.tPiece > 0) {
+    rows.push({
+      key: "t-piece",
+      label: "T-Piece",
+      quantity: connectors.tPiece,
+    });
+  }
+
+  if (connectors.fortyFive > 0) {
+    rows.push({
+      key: "forty-five",
+      label: "45°",
+      quantity: connectors.fortyFive,
+    });
+  }
+
+  if (connectors.straightJoin > 0) {
+    rows.push({
+      key: "straight-join",
+      label: "Straight Join",
+      quantity: connectors.straightJoin,
+    });
+  }
+
+  return rows;
+}
+
+function pickingRowSortKey(row: PickingListRow): [number, number] {
+  if (row.key.startsWith("straight-")) {
+    return [
+      0,
+      Number(row.key.replace("straight-", "")),
+    ];
+  }
+
+  if (row.key.startsWith("oval-")) {
+    return [
+      1,
+      Number(row.key.replace("oval-", "")),
+    ];
+  }
+
+  const order: Record<string, number> = {
+    "yellow-marker": 2,
+    "red-marker": 3,
+    "t-piece": 4,
+    "forty-five": 5,
+    "straight-join": 6,
+  };
+
+  return [order[row.key] ?? 99, 0];
+}
+
+function exportPickingListsToExcel(
+  selectedTracks: TrackDesign[]
+) {
+  const trackLists = selectedTracks.map((track) => {
+    const pieces = Array.isArray(track.placedPieces)
+      ? (track.placedPieces as PreviewPiece[])
+      : [];
+
+    return {
+      track,
+      rows: calculatePickingList(
+        pieces,
+        Number(track.trackLength) || 12,
+        Number(track.trackWidth) || 8
+      ),
+    };
+  });
+
+  const rowsByKey = new Map<string, PickingListRow>();
+
+  for (const { rows } of trackLists) {
+    for (const row of rows) {
+      if (!rowsByKey.has(row.key)) {
+        rowsByKey.set(row.key, row);
+      }
+    }
+  }
+
+  const orderedRows = Array.from(rowsByKey.values()).sort(
+    (a, b) => {
+      const aKey = pickingRowSortKey(a);
+      const bKey = pickingRowSortKey(b);
+      return (
+        aKey[0] - bKey[0] ||
+        aKey[1] - bKey[1]
+      );
+    }
+  );
+
+  const worksheetData: Array<Array<string | number>> = [
+    [
+      "Track Piece",
+      ...trackLists.map(
+        ({ track }) => track.name || "Untitled Track"
+      ),
+    ],
+    ...orderedRows.map((row) => [
+      row.label,
+      ...trackLists.map(
+        ({ rows }) =>
+          rows.find(
+            (item) => item.key === row.key
+          )?.quantity ?? 0
+      ),
+    ]),
+  ];
+
+  const worksheet = XLSX.utils.aoa_to_sheet(
+    worksheetData
+  );
+
+  worksheet["!cols"] = [
+    { wch: 24 },
+    ...trackLists.map(() => ({ wch: 18 })),
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    "Picking Lists"
+  );
+
+  XLSX.writeFile(
+    workbook,
+    `track-picking-lists-${new Date()
+      .toISOString()
+      .slice(0, 10)}.xlsx`
+  );
+}
 
 function TrackPreview({ track }: { track: TrackDesign }) {
   const pieces = Array.isArray(track.placedPieces)
@@ -145,91 +568,157 @@ export default function AccountPage() {
   const [tracks, setTracks] = useState<TrackDesign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  
-  const [deletingTrackId, setDeletingTrackId] =
-    useState<string | null>(null);
+  const [deletingTrackId, setDeletingTrackId] = useState<string | null>(null);
 
-const [verificationMessage, setVerificationMessage] =
-  useState("");
+  // IMPORTANT: export mode is deliberately false on every fresh page load.
+  const [exportMode, setExportMode] = useState(false);
+  const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
 
-const [verificationError, setVerificationError] =
-  useState("");
-
-const [sendingVerification, setSendingVerification] =
-  useState(false);
-  
   useEffect(() => {
     let unsubscribeTracks: (() => void) | undefined;
 
-    const unsubscribeAuth = onAuthStateChanged(
-      auth,
-      (currentUser) => {
-        setUser(currentUser);
-
-        if (unsubscribeTracks) {
-          unsubscribeTracks();
-          unsubscribeTracks = undefined;
-        }
-
-        if (!currentUser) {
-          setTracks([]);
-          setLoading(false);
-          return;
-        }
-
-        setLoading(true);
-        setError("");
-
-        const tracksQuery = query(
-          collection(db, "trackDesigns"),
-          where("ownerId", "==", currentUser.uid),
-          orderBy("updatedAt", "desc")
-        );
-
-        unsubscribeTracks = onSnapshot(
-          tracksQuery,
-          (snapshot) => {
-            const savedTracks = snapshot.docs.map((trackDoc) => ({
-              id: trackDoc.id,
-              ...(trackDoc.data() as Omit<TrackDesign, "id">),
-            }));
-
-            setTracks(savedTracks);
-            setLoading(false);
-          },
-          (snapshotError) => {
-            console.error(snapshotError);
-
-            setError(
-              snapshotError.message ||
-                "Unable to load your saved tracks."
-            );
-
-            setLoading(false);
-          }
-        );
-      }
-    );
-
-    return () => {
-      unsubscribeAuth();
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
 
       if (unsubscribeTracks) {
         unsubscribeTracks();
+        unsubscribeTracks = undefined;
       }
+
+      if (!currentUser) {
+        setTracks([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+
+      const tracksQuery = query(
+        collection(db, "trackDesigns"),
+        where("ownerId", "==", currentUser.uid),
+        orderBy("updatedAt", "desc")
+      );
+
+      unsubscribeTracks = onSnapshot(
+        tracksQuery,
+        (snapshot) => {
+          const savedTracks = snapshot.docs.map((trackDoc) => ({
+            id: trackDoc.id,
+            ...(trackDoc.data() as Omit<TrackDesign, "id">),
+          }));
+
+          setTracks(savedTracks);
+          setSelectedTrackIds((current) => {
+            const availableIds = new Set(
+              savedTracks.map((track) => track.id)
+            );
+            return new Set(
+              Array.from(current).filter((id) =>
+                availableIds.has(id)
+              )
+            );
+          });
+          setLoading(false);
+        },
+        (snapshotError) => {
+          console.error(snapshotError);
+          setError(
+            snapshotError.message ||
+              "Unable to load your saved tracks."
+          );
+          setLoading(false);
+        }
+      );
+    });
+
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeTracks) unsubscribeTracks();
     };
   }, []);
 
   function formatDate(timestamp?: { toDate?: () => Date }) {
-    if (!timestamp?.toDate) {
-      return "Just saved";
-    }
+    if (!timestamp?.toDate) return "Just saved";
 
     return timestamp.toDate().toLocaleDateString("en-GB", {
       day: "numeric",
       month: "short",
       year: "numeric",
     });
+  }
+
+  const selectedTracks = useMemo(
+    () =>
+      tracks.filter((track) =>
+        selectedTrackIds.has(track.id)
+      ),
+    [tracks, selectedTrackIds]
+  );
+
+  const allTracksSelected =
+    tracks.length > 0 &&
+    selectedTrackIds.size === tracks.length;
+
+  function enterExportMode() {
+    setError("");
+    setSelectedTrackIds(new Set());
+    setExportMode(true);
+  }
+
+  function exitExportMode() {
+    if (exporting) return;
+    setSelectedTrackIds(new Set());
+    setExportMode(false);
+    setError("");
+  }
+
+  function toggleTrackSelection(trackId: string) {
+    setSelectedTrackIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(trackId)) {
+        next.delete(trackId);
+      } else {
+        next.add(trackId);
+      }
+
+      return next;
+    });
+  }
+
+  function toggleSelectAllTracks() {
+    setSelectedTrackIds(
+      allTracksSelected
+        ? new Set()
+        : new Set(tracks.map((track) => track.id))
+    );
+  }
+
+  function handleExcelExport() {
+    if (
+      selectedTracks.length === 0 ||
+      exporting
+    ) {
+      return;
+    }
+
+    setExporting(true);
+    setError("");
+
+    try {
+      exportPickingListsToExcel(selectedTracks);
+      setSelectedTrackIds(new Set());
+      setExportMode(false);
+    } catch (exportError) {
+      console.error(exportError);
+      setError(
+        "Unable to export the selected picking lists. Please try again."
+      );
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function deleteTrack(
@@ -251,9 +740,14 @@ const [sendingVerification, setSendingVerification] =
       await deleteDoc(
         doc(db, "trackDesigns", trackId)
       );
+
+      setSelectedTrackIds((current) => {
+        const next = new Set(current);
+        next.delete(trackId);
+        return next;
+      });
     } catch (deleteError) {
       console.error(deleteError);
-
       setError(
         "Unable to delete this track. Please try again."
       );
@@ -262,37 +756,12 @@ const [sendingVerification, setSendingVerification] =
     }
   }
 
-async function resendVerificationEmail() {
-  if (!user) return;
-
-  setVerificationMessage("");
-  setVerificationError("");
-  setSendingVerification(true);
-
-  try {
-    await sendEmailVerification(user);
-
-    setVerificationMessage(
-      "Verification email sent. Please check your inbox."
-    );
-  } catch (verificationError) {
-    console.error(verificationError);
-
-    setVerificationError(
-      "Unable to send the verification email. Please try again."
-    );
-  } finally {
-    setSendingVerification(false);
-  }
-}
-  
   if (!loading && !user) {
     return (
       <main className="tracks-page">
         <section className="tracks-empty">
           <p className="eyebrow">MY TRACKS</p>
           <h1>You&apos;re not signed in.</h1>
-
           <p>
             Login or create an account to save and view
             your track designs.
@@ -305,7 +774,6 @@ async function resendVerificationEmail() {
             >
               Login
             </Link>
-
             <Link
               href="/register"
               className="secondary-button"
@@ -323,7 +791,6 @@ async function resendVerificationEmail() {
       <div className="tracks-page-header">
         <div>
           <p className="eyebrow">MY TRACKS</p>
-
           <h1>Your track designs</h1>
 
           {user && (
@@ -331,52 +798,87 @@ async function resendVerificationEmail() {
               Signed in as <strong>{user.email}</strong>
             </p>
           )}
-
-        {user && !user.emailVerified && (
-  <div className="verification-banner">
-    <div>
-      <strong>Verify your email address</strong>
-
-      <p>
-        Please check your inbox and click the verification
-        link to confirm your email address.
-      </p>
-
-      {verificationMessage && (
-        <p className="verification-success">
-          {verificationMessage}
-        </p>
-      )}
-
-      {verificationError && (
-        <p className="verification-error">
-          {verificationError}
-        </p>
-      )}
-    </div>
-
-    <button
-      type="button"
-      className="verification-button"
-      onClick={resendVerificationEmail}
-      disabled={sendingVerification}
-    >
-      {sendingVerification
-        ? "Sending..."
-        : "Resend email"}
-    </button>
-  </div>
-)}
-          
         </div>
 
-        <Link
-          href="/designer"
-          className="tracks-primary-button"
-        >
-          + New Track
-        </Link>
+        <div className="tracks-header-actions">
+          {!exportMode && (
+            <button
+              type="button"
+              className="tracks-export-button"
+              onClick={enterExportMode}
+              disabled={
+                tracks.length === 0 ||
+                exporting
+              }
+            >
+              Export picking lists
+            </button>
+          )}
+
+          <Link
+            href="/designer"
+            className="tracks-primary-button"
+          >
+            + New Track
+          </Link>
+        </div>
       </div>
+
+      {exportMode && tracks.length > 0 && (
+        <div className="tracks-selection-toolbar">
+          <div className="tracks-selection-toolbar-copy">
+            <strong>Export picking lists</strong>
+            <span>
+              Select the tracks you want to include
+              in the Excel spreadsheet.
+            </span>
+          </div>
+
+          <div className="tracks-selection-actions">
+            <span className="tracks-selection-count">
+              {selectedTracks.length} of {tracks.length} selected
+            </span>
+
+            <button
+              type="button"
+              className="tracks-secondary-button"
+              onClick={toggleSelectAllTracks}
+              disabled={exporting}
+            >
+              {allTracksSelected
+                ? "Clear selection"
+                : "Select all"}
+            </button>
+
+            <button
+              type="button"
+              className="tracks-export-button"
+              onClick={handleExcelExport}
+              disabled={
+                selectedTracks.length === 0 ||
+                exporting
+              }
+            >
+              {exporting
+                ? "Exporting..."
+                : `Export selected${
+                    selectedTracks.length
+                      ? ` (${selectedTracks.length})`
+                      : ""
+                  }`}
+            </button>
+
+            <button
+              type="button"
+              className="tracks-cancel-button"
+              onClick={exitExportMode}
+              disabled={exporting}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading && (
         <div className="tracks-empty">
@@ -396,11 +898,10 @@ async function resendVerificationEmail() {
         tracks.length === 0 && (
           <div className="tracks-empty">
             <h2>No tracks yet</h2>
-
             <p>
-              Your saved RC track layouts will appear here.
+              Your saved RC track layouts will appear
+              here.
             </p>
-
             <Link
               href="/designer"
               className="tracks-primary-button"
@@ -416,19 +917,42 @@ async function resendVerificationEmail() {
           <div className="saved-tracks-grid">
             {tracks.map((track) => (
               <article
-                className="saved-track-card"
+                className={`saved-track-card ${
+                  exportMode &&
+                  selectedTrackIds.has(track.id)
+                    ? "saved-track-card-selected"
+                    : ""
+                }`}
                 key={track.id}
               >
+                {exportMode && (
+                  <label className="saved-track-select-control">
+                    <input
+                      type="checkbox"
+                      checked={selectedTrackIds.has(
+                        track.id
+                      )}
+                      onChange={() =>
+                        toggleTrackSelection(
+                          track.id
+                        )
+                      }
+                      aria-label={`Select ${track.name} for Excel export`}
+                    />
+                    <span>Include in export</span>
+                  </label>
+                )}
+
                 <TrackPreview track={track} />
 
                 <div className="saved-track-card-header">
                   <div>
                     <h2>{track.name}</h2>
-
                     <p>
                       Saved{" "}
                       {formatDate(
-                        track.updatedAt ?? track.createdAt
+                        track.updatedAt ??
+                          track.createdAt
                       )}
                     </p>
                   </div>
@@ -441,7 +965,6 @@ async function resendVerificationEmail() {
                 <div className="saved-track-details">
                   <div>
                     <span>Track size</span>
-
                     <strong>
                       {track.trackLength}m ×{" "}
                       {track.trackWidth}m
@@ -450,10 +973,11 @@ async function resendVerificationEmail() {
 
                   <div>
                     <span>Rostrum</span>
-
                     <strong>
                       {track.rostrum
-                        ? track.rostrum.charAt(0).toUpperCase() +
+                        ? track.rostrum
+                            .charAt(0)
+                            .toUpperCase() +
                           track.rostrum.slice(1)
                         : "Not set"}
                     </strong>
@@ -472,13 +996,18 @@ async function resendVerificationEmail() {
                     type="button"
                     className="saved-track-delete-button"
                     onClick={() =>
-                      deleteTrack(track.id, track.name)
+                      deleteTrack(
+                        track.id,
+                        track.name
+                      )
                     }
                     disabled={
-                      deletingTrackId === track.id
+                      deletingTrackId ===
+                      track.id
                     }
                   >
-                    {deletingTrackId === track.id
+                    {deletingTrackId ===
+                    track.id
                       ? "Deleting..."
                       : "Delete"}
                   </button>
