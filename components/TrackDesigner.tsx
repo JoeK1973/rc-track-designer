@@ -486,6 +486,7 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackLoadError, setTrackLoadError] = useState("");
   const [trackVisibility, setTrackVisibility] = useState<TrackVisibility>("private");
   const [readOnly, setReadOnly] = useState(false);
+  const [copying, setCopying] = useState(false);
   
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -2294,6 +2295,37 @@ function redo() {
   setSelectedPieceId(null);
 }
 
+async function copyPublicTrack() {
+  if (!user || !readOnly || !trackId || copying) return;
+
+  setCopying(true);
+  setSaveMessage("");
+
+  try {
+    const copiedTrack = await addDoc(
+      collection(db, "trackDesigns"),
+      {
+        ownerId: user.uid,
+        name: `${designName.trim() || "Untitled Track"} (Copy)`,
+        trackLength: safeLength,
+        trackWidth: safeWidth,
+        rostrum,
+        trackSetId: selectedSetId,
+        placedPieces,
+        visibility: "private",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+    );
+
+    window.location.href = `/designer?track=${copiedTrack.id}`;
+  } catch (copyError) {
+    console.error(copyError);
+    setSaveMessage("Unable to copy this public track. Please try again.");
+    setCopying(false);
+  }
+}
+
 async function saveTrackDesign() {
   if (!user) {
     setSaveMessage("Please log in before saving a track design.");
@@ -2509,9 +2541,24 @@ setSnapIndicator(null);
 
   <div className="designer-toolbar-actions">
     {readOnly ? (
-      <div className="public-track-badge" role="status">
-        Public track · View only
-      </div>
+      <>
+        <div className="public-track-badge" role="status">
+          Public track · View only
+        </div>
+
+        <button
+          type="button"
+          className="save-design-button"
+          onClick={copyPublicTrack}
+          disabled={copying}
+          style={{
+            height: "50px",
+            boxSizing: "border-box",
+          }}
+        >
+          {copying ? "Copying..." : "Make a Copy"}
+        </button>
+      </>
     ) : (
       <>
         <input
