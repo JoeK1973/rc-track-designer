@@ -1849,7 +1849,6 @@ className={`placed-piece ${piece.type} ${
       )}
   </div>
 )}
-              )}
 
               {snapIndicator && (
   <div
