@@ -232,11 +232,13 @@ function exportTrackLayoutPdf(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(7);
 
-  // Approximately 2 px at 96 dpi.
+  // Keep the visible edge of ROSTRUM about 2 px from the actual
+  // track boundary. For the rotated left/right labels, move the text
+  // centre by half its visual height so the word itself sits beside
+  // the boundary rather than its centre sitting beside it.
   const rostrumGap = 0.53;
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(7);
+  const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
+  const rostrumSideOffset = rostrumGap + rostrumTextHeight / 2;
 
   if (rostrum === "top") {
     pdf.text(
@@ -249,20 +251,20 @@ function exportTrackLayoutPdf(
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth / 2,
-      originY + drawnHeight + rostrumGap + 2.5,
+      originY + drawnHeight + rostrumGap + rostrumTextHeight,
       { align: "center" }
     );
   } else if (rostrum === "left") {
     pdf.text(
       "ROSTRUM",
-      originX - rostrumGap,
+      originX - rostrumSideOffset,
       originY + drawnHeight / 2,
       { angle: 90, align: "center" }
     );
   } else {
     pdf.text(
       "ROSTRUM",
-      originX + drawnWidth + rostrumGap,
+      originX + drawnWidth + rostrumSideOffset,
       originY + drawnHeight / 2,
       { angle: 90, align: "center" }
     );
@@ -277,13 +279,13 @@ function exportTrackLayoutPdf(
 
   const drawPdfLabel = (label: string, x: number, y: number) => {
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(5.5);
+    pdf.setFontSize(8);
 
-    const paddingX = 1.4;
-    const paddingY = 1.1;
+    const paddingX = 1.6;
+    const paddingY = 1.3;
     const textWidth = pdf.getTextWidth(label);
     const boxWidth = textWidth + paddingX * 2;
-    const boxHeight = 3.8;
+    const boxHeight = 5.2;
 
     pdf.setFillColor(255, 255, 255);
     pdf.setDrawColor(255, 255, 255);
@@ -355,7 +357,8 @@ function exportTrackLayoutPdf(
     // The track's vertical centreline divides the map into left and right.
     // Horizontal pieces are always labelled above.
     const trackCentreX = trackLength / 2;
-    const labelGap = 0.22;
+    // Deliberately leave a visible gap between the label and track.
+    const labelGap = 0.30;
 
     let labelX = midpointX;
     let labelY = midpointY;
