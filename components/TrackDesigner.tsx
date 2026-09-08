@@ -235,9 +235,12 @@ function exportTrackLayoutPdf(
   const rostrumGap = 2.5;
 
   if (rostrum === "top") {
-    pdf.text("ROSTRUM", originX + drawnWidth / 2, originY - rostrumGap, {
-      align: "center",
-    });
+    pdf.text(
+      "ROSTRUM",
+      originX + drawnWidth / 2,
+      originY - rostrumGap,
+      { align: "center" }
+    );
   } else if (rostrum === "bottom") {
     pdf.text(
       "ROSTRUM",
@@ -248,7 +251,7 @@ function exportTrackLayoutPdf(
   } else if (rostrum === "left") {
     pdf.text(
       "ROSTRUM",
-      layoutX - rostrumGap,
+      originX - rostrumGap,
       originY + drawnHeight / 2,
       {
         angle: 90,
@@ -258,9 +261,12 @@ function exportTrackLayoutPdf(
   } else {
     pdf.text(
       "ROSTRUM",
-      layoutX + drawnWidth + rostrumGap,
+      originX + drawnWidth + rostrumGap,
       originY + drawnHeight / 2,
-      { angle: 90, align: "center" }
+      {
+        angle: 90,
+        align: "center",
+      }
     );
   }
 
@@ -271,12 +277,7 @@ function exportTrackLayoutPdf(
     return formatLength(piece.length);
   };
 
-  const drawPdfLabel = (
-    label: string,
-    x: number,
-    y: number,
-    angle = 0
-  ) => {
+  const drawPdfLabel = (label: string, x: number, y: number) => {
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(5.5);
 
@@ -300,7 +301,6 @@ function exportTrackLayoutPdf(
 
     pdf.setTextColor(20, 20, 20);
     pdf.text(label, x, y + paddingY - 0.2, {
-      angle,
       align: "center",
     });
     pdf.setTextColor(0, 0, 0);
@@ -323,11 +323,6 @@ function exportTrackLayoutPdf(
       pdf.setLineWidth(0.3);
       pdf.circle(toPdfX(centreX), toPdfY(centreY), radius, "FD");
 
-      drawPdfLabel(
-        getPdfPieceLabel(piece),
-        toPdfX(centreX),
-        toPdfY(centreY) - radius - 2.5
-      );
       continue;
     }
 
@@ -354,14 +349,30 @@ function exportTrackLayoutPdf(
 
     const midpointX = (startX + endX) / 2;
     const midpointY = (startY + endY) / 2;
-    const normalX = -directionY;
-    const normalY = directionX;
-    const labelOffset = 0.18;
+    const normalisedRotation =
+      ((piece.rotation % 360) + 360) % 360;
+    const horizontal =
+      normalisedRotation === 0 || normalisedRotation === 180;
+
+    const labelGap = 0.22;
+    let labelX = midpointX;
+    let labelY = midpointY;
+
+    if (horizontal) {
+      // Match the track designer: horizontal pieces are labelled above.
+      labelY -= labelGap;
+    } else if (piece.x < 50) {
+      // Match the track designer: pieces on the left are labelled to the left.
+      labelX -= labelGap;
+    } else {
+      // Pieces on the right are labelled to the right.
+      labelX += labelGap;
+    }
 
     drawPdfLabel(
       getPdfPieceLabel(piece),
-      toPdfX(midpointX + normalX * labelOffset),
-      toPdfY(midpointY + normalY * labelOffset)
+      toPdfX(labelX),
+      toPdfY(labelY)
     );
 
     // Ovals are represented by the straight centreline plus a
