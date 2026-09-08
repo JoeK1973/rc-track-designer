@@ -232,13 +232,10 @@ function exportTrackLayoutPdf(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(7);
 
-  // Keep the visible edge of ROSTRUM about 2 px from the actual
-  // track boundary. For the rotated left/right labels, move the text
-  // centre by half its visual height so the word itself sits beside
-  // the boundary rather than its centre sitting beside it.
-  const rostrumGap = 0.53;
-  const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
-  const rostrumSideOffset = rostrumGap + rostrumTextHeight / 2;
+  // 0.1 px at 96 dpi is approximately 0.0265 mm.
+  // For side rostrums, the text is anchored by its outer edge so the
+  // visible word sits immediately beside the actual track boundary.
+  const rostrumGap = 0.0265;
 
   if (rostrum === "top") {
     pdf.text(
@@ -248,6 +245,7 @@ function exportTrackLayoutPdf(
       { align: "center" }
     );
   } else if (rostrum === "bottom") {
+    const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth / 2,
@@ -257,16 +255,16 @@ function exportTrackLayoutPdf(
   } else if (rostrum === "left") {
     pdf.text(
       "ROSTRUM",
-      originX - rostrumSideOffset,
+      originX - rostrumGap,
       originY + drawnHeight / 2,
-      { angle: 90, align: "center" }
+      { angle: 90, align: "right" }
     );
   } else {
     pdf.text(
       "ROSTRUM",
-      originX + drawnWidth + rostrumSideOffset,
+      originX + drawnWidth + rostrumGap,
       originY + drawnHeight / 2,
-      { angle: 90, align: "center" }
+      { angle: 90, align: "left" }
     );
   }
 
@@ -357,8 +355,8 @@ function exportTrackLayoutPdf(
     // The track's vertical centreline divides the map into left and right.
     // Horizontal pieces are always labelled above.
     const trackCentreX = trackLength / 2;
-    // Deliberately leave a visible gap between the label and track.
-    const labelGap = 0.30;
+    // Leave a clear visual gap so labels never touch the track.
+    const labelGap = 0.12;
 
     let labelX = midpointX;
     let labelY = midpointY;
