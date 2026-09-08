@@ -530,6 +530,53 @@ function calculateConnectorRequirements(
   return requirements;
 }
 
+const TRACK_PRINT_COLOURS: Record<string, string> = {
+  "1": "#2563eb",
+  "1.5": "#16a34a",
+  "2": "#0891b2",
+  "2.5": "#7c3aed",
+  "3": "#ea580c",
+  "3.5": "#0f766e",
+  "4": "#4338ca",
+  "5": "#92400e",
+  "6": "#db2777",
+  "7": "#1d4ed8",
+  "8": "#4d7c0f",
+};
+
+const PRINT_COLOUR_PALETTE = [
+  "#2563eb",
+  "#16a34a",
+  "#0891b2",
+  "#7c3aed",
+  "#ea580c",
+  "#0f766e",
+  "#4338ca",
+  "#92400e",
+  "#db2777",
+  "#1d4ed8",
+  "#4d7c0f",
+];
+
+function getTrackPrintColour(length: number): string {
+  const roundedLength = Math.round(length * 100) / 100;
+  const mappedColour = TRACK_PRINT_COLOURS[String(roundedLength)];
+
+  if (mappedColour) return mappedColour;
+
+  const paletteIndex =
+    Math.abs(Math.round(roundedLength * 100)) % PRINT_COLOUR_PALETTE.length;
+
+  return PRINT_COLOUR_PALETTE[paletteIndex];
+}
+
+function getPrintPieceColour(piece: Pick<Piece, "type" | "length">): string {
+  if (piece.type === "yellow-marker") return "#facc15";
+  if (piece.type === "red-marker") return "#dc2626";
+
+  return getTrackPrintColour(piece.length);
+}
+
 function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
