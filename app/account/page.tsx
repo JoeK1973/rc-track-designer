@@ -985,12 +985,15 @@ export default function AccountPage() {
                 </div>
 
                 <div className="saved-track-card-footer">
-                  <Link
-                    href={`/designer?track=${track.id}`}
+                  <a
+                    href={`/designer?track=${encodeURIComponent(track.id)}`}
                     className="saved-track-open-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                    }}
                   >
                     Open track
-                  </Link>
+                  </a>
 
                   <button
                     type="button"
