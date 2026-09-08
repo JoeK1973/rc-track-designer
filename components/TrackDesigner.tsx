@@ -635,23 +635,117 @@ function findDisconnectedEndpoints(
     );
   });
 }
-  
+
+function snapYellowMarkerPosition(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
+  otherPieces: PlacedPiece[]
+) {
+  const SNAP_DISTANCE_METRES = 0.35;
+
+  const markerCentre = {
+    x: (piece.x / 100) * safeLength,
+    y: (piece.y / 100) * safeWidth,
+  };
+
+  let closest:
+    | {
+        distance: number;
+        x: number;
+        y: number;
+        target: CanvasPoint;
+      }
+    | null = null;
+
+  for (const otherPiece of otherPieces) {
+    if (otherPiece.type !== "straight") {
+      continue;
+    }
+
+    const [start, end] = getPieceEndpoints(otherPiece);
+
+    const straightAngle =
+      (otherPiece.rotation * Math.PI) / 180;
+
+    const direction = {
+      x: Math.cos(straightAngle),
+      y: Math.sin(straightAngle),
+    };
+
+    const candidateCentres = [
+      {
+        target: start,
+        x: start.x - direction.x * MARKER_RADIUS_METRES,
+        y: start.y - direction.y * MARKER_RADIUS_METRES,
+      },
+      {
+        target: end,
+        x: end.x + direction.x * MARKER_RADIUS_METRES,
+        y: end.y + direction.y * MARKER_RADIUS_METRES,
+      },
+    ];
+
+    for (const candidate of candidateCentres) {
+      const distance = distanceBetween(markerCentre, {
+        x: candidate.x,
+        y: candidate.y,
+      });
+
+      if (
+        distance <= SNAP_DISTANCE_METRES &&
+        (!closest || distance < closest.distance)
+      ) {
+        closest = {
+          distance,
+          x: candidate.x,
+          y: candidate.y,
+          target: candidate.target,
+        };
+      }
+    }
+  }
+
+  if (!closest) {
+    return {
+      x: piece.x,
+      y: piece.y,
+      rotation: piece.rotation,
+      target: null,
+    };
+  }
+
+  const snappedPosition = metresToCanvasPoint({
+    x: closest.x,
+    y: closest.y,
+  });
+
+  return {
+    ...snappedPosition,
+    rotation: piece.rotation,
+    target: closest.target,
+  };
+}  
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
 ) {
-    // Markers use their own attachment rules and must not use
-  // normal track-piece endpoint snapping.
-  if (
-    piece.type === "yellow-marker" ||
-    piece.type === "red-marker"
-  ) {
+  if (piece.type === "yellow-marker") {
+    const snapped = snapYellowMarkerPosition(piece, otherPieces);
+
+    return {
+      x: snapped.x,
+      y: snapped.y,
+      rotation: snapped.rotation,
+    };
+  }
+
+  if (piece.type === "red-marker") {
     return {
       x: piece.x,
       y: piece.y,
       rotation: piece.rotation,
     };
   }
+
   const SNAP_DISTANCE_METRES = 0.35;
 
   const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
