@@ -295,7 +295,7 @@ useEffect(() => {
   }
 
 function getPieceEndpoints(
-  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">
 ): [CanvasPoint, CanvasPoint] {
   const centreX = (piece.x / 100) * safeLength;
   const centreY = (piece.y / 100) * safeWidth;
@@ -637,7 +637,7 @@ function findDisconnectedEndpoints(
 }
   
 function snapPiecePosition(
-  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
 ) {
     // Markers use their own attachment rules and must not use
@@ -742,7 +742,7 @@ function snapPiecePosition(
 }
 
 function findSnapTarget(
-  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
 ): CanvasPoint | null {
     if (
