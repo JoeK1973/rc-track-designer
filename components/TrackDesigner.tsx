@@ -2500,6 +2500,10 @@ setSnapIndicator(null);
     <button
       className="save-design-button"
       type="button"
+      style={{
+        height: "50px",
+        boxSizing: "border-box",
+      }}
       onClick={saveTrackDesign}
       disabled={saving}
     >
@@ -2524,6 +2528,8 @@ setSnapIndicator(null);
       }
       disabled={placedPieces.length === 0}
       style={{
+        height: "50px",
+        boxSizing: "border-box",
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -2556,6 +2562,10 @@ setSnapIndicator(null);
     <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
+      style={{
+        height: "50px",
+        boxSizing: "border-box",
+      }}
     >
       ⚙ Settings
     </button>
