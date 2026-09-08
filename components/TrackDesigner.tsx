@@ -232,7 +232,11 @@ function exportTrackLayoutPdf(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(7);
 
-  const rostrumGap = 2.5;
+  // Approximately 2 px at 96 dpi.
+  const rostrumGap = 0.53;
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(7);
 
   if (rostrum === "top") {
     pdf.text(
@@ -245,7 +249,7 @@ function exportTrackLayoutPdf(
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth / 2,
-      originY + drawnHeight + rostrumGap + 2,
+      originY + drawnHeight + rostrumGap + 2.5,
       { align: "center" }
     );
   } else if (rostrum === "left") {
@@ -253,20 +257,14 @@ function exportTrackLayoutPdf(
       "ROSTRUM",
       originX - rostrumGap,
       originY + drawnHeight / 2,
-      {
-        angle: 90,
-        align: "center",
-      }
+      { angle: 90, align: "center" }
     );
   } else {
     pdf.text(
       "ROSTRUM",
       originX + drawnWidth + rostrumGap,
       originY + drawnHeight / 2,
-      {
-        angle: 90,
-        align: "center",
-      }
+      { angle: 90, align: "center" }
     );
   }
 
@@ -354,18 +352,19 @@ function exportTrackLayoutPdf(
     const horizontal =
       normalisedRotation === 0 || normalisedRotation === 180;
 
+    // The track's vertical centreline divides the map into left and right.
+    // Horizontal pieces are always labelled above.
+    const trackCentreX = trackLength / 2;
     const labelGap = 0.22;
+
     let labelX = midpointX;
     let labelY = midpointY;
 
     if (horizontal) {
-      // Match the track designer: horizontal pieces are labelled above.
       labelY -= labelGap;
-    } else if (piece.x < 50) {
-      // Match the track designer: pieces on the left are labelled to the left.
+    } else if (midpointX < trackCentreX) {
       labelX -= labelGap;
     } else {
-      // Pieces on the right are labelled to the right.
       labelX += labelGap;
     }
 
