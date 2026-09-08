@@ -624,6 +624,15 @@ function findDisconnectedEndpoints(
 ): DisconnectedEndpoint[] {
   const CONNECTION_TOLERANCE_METRES = 0.35;
 
+  function isEndpointOnBoundary(endpoint: CanvasPoint) {
+    return (
+      endpoint.x <= CONNECTION_TOLERANCE_METRES ||
+      endpoint.x >= safeLength - CONNECTION_TOLERANCE_METRES ||
+      endpoint.y <= CONNECTION_TOLERANCE_METRES ||
+      endpoint.y >= safeWidth - CONNECTION_TOLERANCE_METRES
+    );
+  }
+
   const requiredEndpoints = pieces.flatMap((piece) =>
     getRequiredEndpoints(piece).map((endpoint) => ({
       instanceId: piece.instanceId,
@@ -632,6 +641,10 @@ function findDisconnectedEndpoints(
   );
 
   return requiredEndpoints.filter(({ instanceId, endpoint }) => {
+    if (isEndpointOnBoundary(endpoint)) {
+      return false;
+    }
+
     return !requiredEndpoints.some(
       (other) =>
         other.instanceId !== instanceId &&
@@ -645,44 +658,103 @@ function findBoundaryViolations(
   pieces: PlacedPiece[]
 ): BoundaryViolation[] {
   const TRACK_HALF_WIDTH_METRES = 0.1;
+  const BOUNDARY_TOLERANCE_METRES = 0.35;
   const violations: BoundaryViolation[] = [];
 
-  for (const piece of pieces) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
+  function isPointOnBoundary(point: CanvasPoint) {
+    return (
+      point.x <= BOUNDARY_TOLERANCE_METRES ||
+      point.x >= safeLength - BOUNDARY_TOLERANCE_METRES ||
+      point.y <= BOUNDARY_TOLERANCE_METRES ||
+      point.y >= safeWidth - BOUNDARY_TOLERANCE_METRES
+    );
+  }
 
+  function markerIsValidAtBoundary(piece: PlacedPiece) {
+    const centreX = (piece.x / 100) * safeLength;
+    const centreY = (piece.y / 100) * safeWidth;
+
+    const distances = [
+      centreX,
+      safeLength - centreX,
+      centreY,
+      safeWidth - centreY,
+    ];
+
+    return distances.some(
+      (distance) =>
+        distance >= MARKER_RADIUS_METRES &&
+        distance <=
+          MARKER_RADIUS_METRES + BOUNDARY_TOLERANCE_METRES
+    );
+  }
+
+  for (const piece of pieces) {
     if (
       piece.type === "yellow-marker" ||
       piece.type === "red-marker"
     ) {
+      if (markerIsValidAtBoundary(piece)) {
+        continue;
+      }
+
       const centreX = (piece.x / 100) * safeLength;
       const centreY = (piece.y / 100) * safeWidth;
 
-      minX = centreX - MARKER_RADIUS_METRES;
-      maxX = centreX + MARKER_RADIUS_METRES;
-      minY = centreY - MARKER_RADIUS_METRES;
-      maxY = centreY + MARKER_RADIUS_METRES;
-    } else {
-      const [start, end] = getPieceEndpoints(piece);
+      const minX = centreX - MARKER_RADIUS_METRES;
+      const maxX = centreX + MARKER_RADIUS_METRES;
+      const minY = centreY - MARKER_RADIUS_METRES;
+      const maxY = centreY + MARKER_RADIUS_METRES;
 
-      minX =
-        Math.min(start.x, end.x) -
-        TRACK_HALF_WIDTH_METRES;
+      const outsideLeft = Math.max(0, -minX);
+      const outsideRight = Math.max(0, maxX - safeLength);
+      const outsideTop = Math.max(0, -minY);
+      const outsideBottom = Math.max(0, maxY - safeWidth);
 
-      maxX =
-        Math.max(start.x, end.x) +
-        TRACK_HALF_WIDTH_METRES;
+      const amount = Math.max(
+        outsideLeft,
+        outsideRight,
+        outsideTop,
+        outsideBottom
+      );
 
-      minY =
-        Math.min(start.y, end.y) -
-        TRACK_HALF_WIDTH_METRES;
+      if (amount > 0) {
+        violations.push({
+          instanceId: piece.instanceId,
+          amount,
+        });
+      }
 
-      maxY =
-        Math.max(start.y, end.y) +
-        TRACK_HALF_WIDTH_METRES;
+      continue;
     }
+
+    const [start, end] = getPieceEndpoints(piece);
+
+    /*
+     * A track piece whose endpoint is snapped to the boundary is
+     * deliberately terminated there. It is considered correctly
+     * inside the track area, even though the physical track width
+     * reaches the boundary.
+     */
+    if (isPointOnBoundary(start) || isPointOnBoundary(end)) {
+      continue;
+    }
+
+    const minX =
+      Math.min(start.x, end.x) -
+      TRACK_HALF_WIDTH_METRES;
+
+    const maxX =
+      Math.max(start.x, end.x) +
+      TRACK_HALF_WIDTH_METRES;
+
+    const minY =
+      Math.min(start.y, end.y) -
+      TRACK_HALF_WIDTH_METRES;
+
+    const maxY =
+      Math.max(start.y, end.y) +
+      TRACK_HALF_WIDTH_METRES;
 
     const outsideLeft = Math.max(0, -minX);
     const outsideRight = Math.max(0, maxX - safeLength);
@@ -900,13 +972,36 @@ function snapPieceToBoundary(
     piece.type === "yellow-marker" ||
     piece.type === "red-marker"
   ) {
-    const boundaries = [
-      {
-        distance: centreY,
-        x: centreX,
-        y: MARKER_RADIUS_METRES,
-        target: { x: centreX, y: 0 },
-      },
+const boundaries = [
+  {
+    distance: Math.abs(centreY - MARKER_RADIUS_METRES),
+    x: centreX,
+    y: MARKER_RADIUS_METRES,
+    target: { x: centreX, y: 0 },
+  },
+  {
+    distance: Math.abs(
+      safeWidth - centreY - MARKER_RADIUS_METRES
+    ),
+    x: centreX,
+    y: safeWidth - MARKER_RADIUS_METRES,
+    target: { x: centreX, y: safeWidth },
+  },
+  {
+    distance: Math.abs(centreX - MARKER_RADIUS_METRES),
+    x: MARKER_RADIUS_METRES,
+    y: centreY,
+    target: { x: 0, y: centreY },
+  },
+  {
+    distance: Math.abs(
+      safeLength - centreX - MARKER_RADIUS_METRES
+    ),
+    x: safeLength - MARKER_RADIUS_METRES,
+    y: centreY,
+    target: { x: safeLength, y: centreY },
+  },
+];
       {
         distance: safeWidth - centreY,
         x: centreX,
@@ -1041,15 +1136,33 @@ function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
 ) {
-  if (piece.type === "yellow-marker") {
-    const snapped = snapYellowMarkerPosition(piece, otherPieces);
+ if (piece.type === "yellow-marker") {
+  const snapped = snapYellowMarkerPosition(piece, otherPieces);
 
+  if (snapped.target) {
     return {
       x: snapped.x,
       y: snapped.y,
       rotation: snapped.rotation,
     };
   }
+
+  const boundarySnap = snapPieceToBoundary(piece);
+
+  if (boundarySnap.target) {
+    return {
+      x: boundarySnap.x,
+      y: boundarySnap.y,
+      rotation: boundarySnap.rotation,
+    };
+  }
+
+  return {
+    x: piece.x,
+    y: piece.y,
+    rotation: piece.rotation,
+  };
+}
 
 if (piece.type === "red-marker") {
   const snapped = snapRedMarkerPosition(piece, otherPieces);
