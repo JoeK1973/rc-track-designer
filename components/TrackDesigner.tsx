@@ -365,6 +365,12 @@ type ConnectorRequirements = {
   straightJoin: number;
 };
 
+type PickingListRow = {
+  key: string;
+  label: string;
+  quantity: number;
+};
+
 type ConnectionEndpoint = {
   instanceId: string;
   piece: PlacedPiece;
@@ -522,6 +528,103 @@ function calculateConnectorRequirements(
   }
 
   return requirements;
+}
+
+function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
+  const straightLengths = new Map<number, number>();
+  let oval = 0;
+  let yellowMarker = 0;
+  let redMarker = 0;
+
+  for (const piece of pieces) {
+    if (piece.type === "straight") {
+      const length = Number(piece.length);
+      if (Number.isFinite(length) && length > 0) {
+        straightLengths.set(
+          length,
+          (straightLengths.get(length) ?? 0) + 1
+        );
+      }
+      continue;
+    }
+
+    if (piece.type === "oval") {
+      oval += 1;
+      continue;
+    }
+
+    if (piece.type === "yellow-marker") {
+      yellowMarker += 1;
+      continue;
+    }
+
+    if (piece.type === "red-marker") {
+      redMarker += 1;
+    }
+  }
+
+  const connectorRequirements = calculateConnectorRequirements(pieces);
+  const rows: PickingListRow[] = [];
+
+  Array.from(straightLengths.entries())
+    .sort(([first], [second]) => first - second)
+    .forEach(([length, quantity]) => {
+      rows.push({
+        key: `straight-${length}`,
+        label: `${formatLength(length)} Straight`,
+        quantity,
+      });
+    });
+
+  if (oval > 0) {
+    rows.push({
+      key: "oval",
+      label: "Oval",
+      quantity: oval,
+    });
+  }
+
+  if (yellowMarker > 0) {
+    rows.push({
+      key: "yellow-marker",
+      label: "Yellow Marker",
+      quantity: yellowMarker,
+    });
+  }
+
+  if (redMarker > 0) {
+    rows.push({
+      key: "red-marker",
+      label: "Red Marker",
+      quantity: redMarker,
+    });
+  }
+
+  if (connectorRequirements.tPiece > 0) {
+    rows.push({
+      key: "t-piece",
+      label: "T-Piece",
+      quantity: connectorRequirements.tPiece,
+    });
+  }
+
+  if (connectorRequirements.fortyFive > 0) {
+    rows.push({
+      key: "forty-five",
+      label: "45°",
+      quantity: connectorRequirements.fortyFive,
+    });
+  }
+
+  if (connectorRequirements.straightJoin > 0) {
+    rows.push({
+      key: "straight-join",
+      label: "Straight Join",
+      quantity: connectorRequirements.straightJoin,
+    });
+  }
+
+  return rows;
 }
 
 function metresToCanvasPoint(point: CanvasPoint) {
@@ -1604,8 +1707,8 @@ const boundaryViolationIds = useMemo(
   [disconnectedEndpoints]
 );
 
-const connectorRequirements = useMemo(
-  () => calculateConnectorRequirements(placedPieces),
+const pickingList = useMemo(
+  () => calculatePickingList(placedPieces),
   [placedPieces]
 );
 
@@ -2262,21 +2365,24 @@ boundaryViolations.length === 0 ? (
   )}
 </div>
 
-{(connectorRequirements.tPiece > 0 ||
-  connectorRequirements.fortyFive > 0 ||
-  connectorRequirements.straightJoin > 0) && (
-  <div
-    style={{
-      margin: "0 0 12px",
-      padding: "12px 14px",
-      border: "1px solid rgba(0, 0, 0, 0.12)",
-      borderRadius: "10px",
-      background: "rgba(255, 255, 255, 0.72)",
-    }}
-  >
-    <strong style={{ display: "block", marginBottom: "8px" }}>
-      Connector requirements
-    </strong>
+<div
+  style={{
+    margin: "0 0 12px",
+    padding: "12px 14px",
+    border: "1px solid rgba(0, 0, 0, 0.12)",
+    borderRadius: "10px",
+    background: "rgba(255, 255, 255, 0.72)",
+  }}
+>
+  <strong style={{ display: "block", marginBottom: "8px" }}>
+    Picking list
+  </strong>
+
+  {pickingList.length === 0 ? (
+    <span style={{ fontSize: "0.9rem", opacity: 0.7 }}>
+      Add track pieces to build the picking list.
+    </span>
+  ) : (
     <div
       style={{
         display: "grid",
@@ -2285,27 +2391,18 @@ boundaryViolations.length === 0 ? (
         fontSize: "0.9rem",
       }}
     >
-      {connectorRequirements.tPiece > 0 && (
-        <>
-          <span>T-Piece</span>
-          <strong>{connectorRequirements.tPiece}</strong>
-        </>
-      )}
-      {connectorRequirements.fortyFive > 0 && (
-        <>
-          <span>45°</span>
-          <strong>{connectorRequirements.fortyFive}</strong>
-        </>
-      )}
-      {connectorRequirements.straightJoin > 0 && (
-        <>
-          <span>Straight Join</span>
-          <strong>{connectorRequirements.straightJoin}</strong>
-        </>
-      )}
+      {pickingList.map((row) => (
+        <div
+          key={row.key}
+          style={{ display: "contents" }}
+        >
+          <span>{row.label}</span>
+          <strong>{row.quantity}</strong>
+        </div>
+      ))}
     </div>
-  </div>
-)}
+  )}
+</div>
 
 <div className="piece-controls">
   <div className="piece-controls-info">
