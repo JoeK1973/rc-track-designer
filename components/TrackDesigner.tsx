@@ -71,6 +71,7 @@ type PickingListRow = {
   key: string;
   label: string;
   quantity: number;
+  section: "Track Pieces" | "Markers" | "Connectors";
 };
 
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
@@ -136,6 +137,7 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 function exportTrackLayoutPdf(
+  trackName: string,
   trackLength: number,
   trackWidth: number,
   rostrum: RostrumPosition,
@@ -171,16 +173,20 @@ function exportTrackLayoutPdf(
   const layoutWidth = trackBoxWidth;
   const layoutHeight = trackBoxHeight;
 
+  const printableTrackName = trackName.trim() || "Untitled Track";
+
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(16);
-  pdf.text("Track Layout", margin, 12);
+  pdf.setFontSize(20);
+  pdf.text(printableTrackName, pageWidth / 2, 11, {
+    align: "center",
+  });
 
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8);
   pdf.text(
     `${formatLength(trackLength)} × ${formatLength(trackWidth)} track`,
     pageWidth - margin,
-    12,
+    11,
     { align: "right" }
   );
 
@@ -207,19 +213,42 @@ function exportTrackLayoutPdf(
     layoutY + 16
   );
 
-  let rowY = layoutY + 22;
-  pdf.setFont("helvetica", "normal");
+  const pickingSections: Array<PickingListRow["section"]> = [
+    "Track Pieces",
+    "Markers",
+    "Connectors",
+  ];
 
-  for (const row of pickingList) {
+  let rowY = layoutY + 22;
+
+  for (const section of pickingSections) {
+    const sectionRows = pickingList.filter(
+      (row) => row.section === section
+    );
+
+    if (sectionRows.length === 0) continue;
     if (rowY > layoutY + layoutHeight - 5) break;
 
-    pdf.text(row.label, margin + 4, rowY);
     pdf.setFont("helvetica", "bold");
-    pdf.text(String(row.quantity), margin + pickingWidth - 4, rowY, {
-      align: "right",
-    });
+    pdf.setFontSize(8);
+    pdf.text(section, margin + 4, rowY);
+    rowY += 4.5;
+
     pdf.setFont("helvetica", "normal");
-    rowY += 5.5;
+
+    for (const row of sectionRows) {
+      if (rowY > layoutY + layoutHeight - 5) break;
+
+      pdf.text(row.label, margin + 4, rowY);
+      pdf.setFont("helvetica", "bold");
+      pdf.text(String(row.quantity), margin + pickingWidth - 4, rowY, {
+        align: "right",
+      });
+      pdf.setFont("helvetica", "normal");
+      rowY += 4.5;
+    }
+
+    rowY += 2;
   }
 
   // Track layout area.
@@ -945,6 +974,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
         key: `straight-${length}`,
         label: `${formatLength(length)} Straight`,
         quantity,
+        section: "Track Pieces",
       });
     });
 
@@ -955,6 +985,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
         key: `oval-${length}`,
         label: `${formatLength(length)} (W)`,
         quantity,
+        section: "Track Pieces",
       });
     });
 
@@ -963,6 +994,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "yellow-marker",
       label: "Yellow Marker",
       quantity: yellowMarker,
+      section: "Markers",
     });
   }
 
@@ -971,6 +1003,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "red-marker",
       label: "Red Marker",
       quantity: redMarker,
+      section: "Markers",
     });
   }
 
@@ -979,6 +1012,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "t-piece",
       label: "T-Piece",
       quantity: connectorRequirements.tPiece,
+      section: "Connectors",
     });
   }
 
@@ -987,6 +1021,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "forty-five",
       label: "45°",
       quantity: connectorRequirements.fortyFive,
+      section: "Connectors",
     });
   }
 
@@ -995,6 +1030,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
       key: "straight-join",
       label: "Straight Join",
       quantity: connectorRequirements.straightJoin,
+      section: "Connectors",
     });
   }
 
@@ -2757,23 +2793,44 @@ boundaryViolations.length === 0 ? (
       Add track pieces to build the picking list.
     </span>
   ) : (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "1fr auto",
-        gap: "4px 16px",
-        fontSize: "0.9rem",
-      }}
-    >
-      {pickingList.map((row) => (
-        <div
-          key={row.key}
-          style={{ display: "contents" }}
-        >
-          <span>{row.label}</span>
-          <strong>{row.quantity}</strong>
-        </div>
-      ))}
+    <div style={{ fontSize: "0.9rem" }}>
+      {(["Track Pieces", "Markers", "Connectors"] as const).map(
+        (section) => {
+          const sectionRows = pickingList.filter(
+            (row) => row.section === section
+          );
+
+          if (sectionRows.length === 0) return null;
+
+          return (
+            <div key={section} style={{ marginBottom: "10px" }}>
+              <strong
+                style={{
+                  display: "block",
+                  marginBottom: "4px",
+                }}
+              >
+                {section}
+              </strong>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr auto",
+                  gap: "4px 16px",
+                }}
+              >
+                {sectionRows.map((row) => (
+                  <div key={row.key} style={{ display: "contents" }}>
+                    <span>{row.label}</span>
+                    <strong>{row.quantity}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+      )}
     </div>
   )}
 </div>
@@ -2782,6 +2839,7 @@ boundaryViolations.length === 0 ? (
   type="button"
   onClick={() =>
     exportTrackLayoutPdf(
+      designName,
       safeLength,
       safeWidth,
       rostrum,
