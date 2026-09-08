@@ -24,7 +24,11 @@ import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
 
-type Piece = { id: string; type: "straight" | "oval"; length: number };
+type Piece = {
+  id: string;
+  type: "straight" | "oval" | "yellow-dot" | "red-dot";
+  length: number;
+};
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
@@ -853,8 +857,16 @@ function rotateSelected(direction: -1 | 1) {
     );
   }
 
-  function changeSelectedLength(direction: -1 | 1) {
-    if (!selectedPieceId || !selectedPiece || availableLengths.length === 0) return;
+function changeSelectedLength(direction: -1 | 1) {
+  if (
+    !selectedPieceId ||
+    !selectedPiece ||
+    selectedPiece.type === "yellow-dot" ||
+    selectedPiece.type === "red-dot" ||
+    availableLengths.length === 0
+  ) {
+    return;
+  }
 
     const currentIndex = availableLengths.findIndex(
       (length) => Math.abs(length - selectedPiece.length) < 0.000001
@@ -1245,13 +1257,42 @@ setSnapIndicator(null);
                 {selectedSet?.pieces.map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
-                    <div className={`designer-piece-graphic ${piece.type}`}>
-                      <span className="piece-line"></span>
-                      {piece.type === "oval" && <span className="piece-oval"></span>}
-                    </div>
+<div className={`designer-piece-graphic ${piece.type}`}>
+  {piece.type === "straight" && (
+    <span className="piece-line"></span>
+  )}
+
+  {piece.type === "oval" && (
+    <>
+      <span className="piece-line"></span>
+      <span className="piece-oval"></span>
+    </>
+  )}
+
+  {piece.type === "yellow-dot" && (
+    <span className="piece-dot yellow-dot"></span>
+  )}
+
+  {piece.type === "red-dot" && (
+    <span className="piece-dot red-dot"></span>
+  )}
+</div>
                     <div>
-                      <strong>{formatLength(piece.length)}</strong>
-                      <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
+<strong>
+  {piece.type === "yellow-dot" || piece.type === "red-dot"
+    ? "30 cm"
+    : formatLength(piece.length)}
+</strong>
+
+<span>
+  {piece.type === "straight"
+    ? "Straight"
+    : piece.type === "oval"
+      ? "Oval end"
+      : piece.type === "yellow-dot"
+        ? "Yellow marker"
+        : "Red marker"}
+</span>
                     </div>
                   </button>
                 ))}
@@ -1340,10 +1381,19 @@ setSnapIndicator(null);
   <div className="piece-controls-info">
     {selectedPiece ? (
       <>
-        <strong>
-          {selectedPiece.type === "straight" ? "Straight" : "Oval end"} ·{" "}
-          {formatLength(selectedPiece.length)}
-        </strong>
+<strong>
+  {selectedPiece.type === "straight"
+    ? "Straight"
+    : selectedPiece.type === "oval"
+      ? "Oval end"
+      : selectedPiece.type === "yellow-dot"
+        ? "Yellow marker"
+        : "Red marker"}{" "}
+  ·{" "}
+  {selectedPiece.type === "yellow-dot" || selectedPiece.type === "red-dot"
+    ? "30 cm"
+    : formatLength(selectedPiece.length)}
+</strong>
         <span>
           Rotation: {selectedPiece.rotation}° ·{" "}
           {availableLengths.length} available lengths
@@ -1584,11 +1634,21 @@ className={`placed-piece ${piece.type} ${
 }}
         
       >
-        <span className="placed-line"></span>
+{(piece.type === "straight" || piece.type === "oval") && (
+  <span className="placed-line"></span>
+)}
 
-        {piece.type === "oval" && (
-          <span className="placed-oval"></span>
-        )}
+{piece.type === "oval" && (
+  <span className="placed-oval"></span>
+)}
+
+{piece.type === "yellow-dot" && (
+  <span className="placed-dot yellow-dot"></span>
+)}
+
+{piece.type === "red-dot" && (
+  <span className="placed-dot red-dot"></span>
+)}
       </div>
 
       <span
