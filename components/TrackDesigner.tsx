@@ -839,10 +839,12 @@ function findSnapTarget(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
 ): CanvasPoint | null {
-    if (
-    piece.type === "yellow-marker" ||
-    piece.type === "red-marker"
-  ) {
+  if (piece.type === "yellow-marker") {
+    const snapped = snapYellowMarkerPosition(piece, otherPieces);
+    return snapped.target;
+  }
+
+  if (piece.type === "red-marker") {
     return null;
   }
   const SNAP_DISTANCE_METRES = 0.35;
