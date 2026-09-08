@@ -271,8 +271,8 @@ export default function TracksPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingTrackId, setDeletingTrackId] = useState<string | null>(null);
-  const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
   const [exportMode, setExportMode] = useState(false);
+  const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -372,8 +372,10 @@ export default function TracksPage() {
 
   function handleExcelExport() {
     if (selectedTracks.length === 0 || exporting) return;
+
     setExporting(true);
     setError("");
+
     try {
       exportPickingListsToExcel(selectedTracks);
       setSelectedTrackIds(new Set());
@@ -384,6 +386,19 @@ export default function TracksPage() {
     } finally {
       setExporting(false);
     }
+  }
+
+  function enterExportMode() {
+    setError("");
+    setSelectedTrackIds(new Set());
+    setExportMode(true);
+  }
+
+  function exitExportMode() {
+    if (exporting) return;
+    setSelectedTrackIds(new Set());
+    setExportMode(false);
+    setError("");
   }
 
   async function deleteTrack(trackId: string, trackName: string) {
@@ -440,18 +455,16 @@ export default function TracksPage() {
         </div>
 
         <div className="tracks-header-actions">
-          <button
-            type="button"
-            className="tracks-export-button"
-            onClick={() => {
-              setError("");
-              setSelectedTrackIds(new Set());
-              setExportMode(true);
-            }}
-            disabled={tracks.length === 0 || exporting}
-          >
-            Export picking lists
-          </button>
+          {!exportMode && (
+            <button
+              type="button"
+              className="tracks-export-button"
+              onClick={enterExportMode}
+              disabled={tracks.length === 0 || exporting}
+            >
+              Export picking lists
+            </button>
+          )}
 
           <Link href="/designer" className="tracks-primary-button">
             + New Track
@@ -462,8 +475,8 @@ export default function TracksPage() {
       {exportMode && tracks.length > 0 && (
         <div className="tracks-selection-toolbar">
           <div className="tracks-selection-toolbar-copy">
-            <strong>Select tracks for export</strong>
-            <span>Tick the tracks you want as columns in the Excel spreadsheet.</span>
+            <strong>Export picking lists</strong>
+            <span>Select the tracks you want to include in the Excel spreadsheet.</span>
           </div>
 
           <div className="tracks-selection-actions">
@@ -494,14 +507,10 @@ export default function TracksPage() {
             <button
               type="button"
               className="tracks-cancel-button"
-              onClick={() => {
-                setSelectedTrackIds(new Set());
-                setExportMode(false);
-                setError("");
-              }}
+              onClick={exitExportMode}
               disabled={exporting}
             >
-              Exit export mode
+              Cancel
             </button>
           </div>
         </div>
