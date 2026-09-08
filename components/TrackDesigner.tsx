@@ -23,6 +23,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
+import jsPDF from "jspdf";
 
 type Piece = {
   id: string;
@@ -79,6 +80,211 @@ const MARKER_RADIUS_METRES = MARKER_DIAMETER_METRES / 2;
 function labelPosition(piece: { x: number; rotation?: number }) {
   if (piece.rotation === undefined || isHorizontal(piece.rotation)) return "above";
   return piece.x < 50 ? "left" : "right";
+}
+
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  const value =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((character) => character + character)
+          .join("")
+      : clean;
+
+  const numberValue = Number.parseInt(value, 16);
+
+  return [
+    (numberValue >> 16) & 255,
+    (numberValue >> 8) & 255,
+    numberValue & 255,
+  ];
+}
+
+function exportTrackLayoutPdf(
+  trackLength: number,
+  trackWidth: number,
+  rostrum: RostrumPosition,
+  pieces: PlacedPiece[],
+  pickingList: PickingListRow[]
+) {
+  const pdf = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+
+  const margin = 10;
+  const pickingWidth = 58;
+  const gap = 6;
+
+  const layoutX = margin + pickingWidth + gap;
+  const layoutY = 18;
+  const layoutWidth = pageWidth - layoutX - margin;
+  const layoutHeight = pageHeight - layoutY - margin;
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(16);
+  pdf.text("Track Layout", margin, 12);
+
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8);
+  pdf.text(
+    `${formatLength(trackLength)} × ${formatLength(trackWidth)} track`,
+    pageWidth - margin,
+    12,
+    { align: "right" }
+  );
+
+  // Picking list: deliberately kept on the left of Page 1.
+  pdf.setDrawColor(185, 185, 185);
+  pdf.setLineWidth(0.3);
+  pdf.rect(margin, layoutY, pickingWidth, layoutHeight);
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  pdf.text("Picking list", margin + 4, layoutY + 7);
+
+  pdf.setFontSize(8);
+  pdf.text("Item", margin + 4, layoutY + 14);
+  pdf.text("Qty", margin + pickingWidth - 4, layoutY + 14, {
+    align: "right",
+  });
+
+  pdf.setLineWidth(0.2);
+  pdf.line(
+    margin + 4,
+    layoutY + 16,
+    margin + pickingWidth - 4,
+    layoutY + 16
+  );
+
+  let rowY = layoutY + 22;
+  pdf.setFont("helvetica", "normal");
+
+  for (const row of pickingList) {
+    if (rowY > layoutY + layoutHeight - 5) break;
+
+    pdf.text(row.label, margin + 4, rowY);
+    pdf.setFont("helvetica", "bold");
+    pdf.text(String(row.quantity), margin + pickingWidth - 4, rowY, {
+      align: "right",
+    });
+    pdf.setFont("helvetica", "normal");
+    rowY += 5.5;
+  }
+
+  // Track layout area.
+  pdf.setDrawColor(75, 75, 75);
+  pdf.setLineWidth(0.4);
+  pdf.rect(layoutX, layoutY, layoutWidth, layoutHeight);
+
+  const scale = Math.min(
+    layoutWidth / trackLength,
+    layoutHeight / trackWidth
+  );
+
+  const drawnWidth = trackLength * scale;
+  const drawnHeight = trackWidth * scale;
+  const originX = layoutX + (layoutWidth - drawnWidth) / 2;
+  const originY = layoutY + (layoutHeight - drawnHeight) / 2;
+
+  const toPdfX = (metres: number) => originX + metres * scale;
+  const toPdfY = (metres: number) => originY + metres * scale;
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(7);
+
+  if (rostrum === "top") {
+    pdf.text("ROSTRUM", originX + drawnWidth / 2, originY - 3, {
+      align: "center",
+    });
+  } else if (rostrum === "bottom") {
+    pdf.text(
+      "ROSTRUM",
+      originX + drawnWidth / 2,
+      originY + drawnHeight + 6,
+      { align: "center" }
+    );
+  } else if (rostrum === "left") {
+    pdf.text("ROSTRUM", originX - 4, originY + drawnHeight / 2, {
+      angle: 90,
+      align: "center",
+    });
+  } else {
+    pdf.text(
+      "ROSTRUM",
+      originX + drawnWidth + 4,
+      originY + drawnHeight / 2,
+      { angle: 90, align: "center" }
+    );
+  }
+
+  // Draw the physical track pieces.
+  for (const piece of pieces) {
+    const centreX = (piece.x / 100) * trackLength;
+    const centreY = (piece.y / 100) * trackWidth;
+
+    if (
+      piece.type === "yellow-marker" ||
+      piece.type === "red-marker"
+    ) {
+      const radius = MARKER_RADIUS_METRES * scale;
+      const [red, green, blue] = hexToRgb(getPrintPieceColour(piece));
+
+      pdf.setFillColor(red, green, blue);
+      pdf.setDrawColor(40, 40, 40);
+      pdf.setLineWidth(0.3);
+      pdf.circle(toPdfX(centreX), toPdfY(centreY), radius, "FD");
+      continue;
+    }
+
+    const rotation = (piece.rotation * Math.PI) / 180;
+    const directionX = Math.cos(rotation);
+    const directionY = Math.sin(rotation);
+
+    const halfLength = piece.length / 2;
+    const startX = centreX - halfLength * directionX;
+    const startY = centreY - halfLength * directionY;
+    const endX = centreX + halfLength * directionX;
+    const endY = centreY + halfLength * directionY;
+
+    const [red, green, blue] = hexToRgb(getPrintPieceColour(piece));
+
+    pdf.setDrawColor(red, green, blue);
+    pdf.setLineWidth(Math.max(2.5, 0.20 * scale));
+    pdf.line(
+      toPdfX(startX),
+      toPdfY(startY),
+      toPdfX(endX),
+      toPdfY(endY)
+    );
+
+    // Ovals are represented by the straight centreline plus a
+    // rounded/hairpin end at the "end" endpoint.
+    if (piece.type === "oval") {
+      const radius = 0.10 * scale;
+      const endPdfX = toPdfX(endX);
+      const endPdfY = toPdfY(endY);
+      const startAngle = (piece.rotation + 90) % 360;
+      const endAngle = (piece.rotation + 270) % 360;
+
+      pdf.setLineWidth(Math.max(1.6, 0.12 * scale));
+      pdf.arc(
+        endPdfX,
+        endPdfY,
+        radius,
+        startAngle,
+        endAngle
+      );
+    }
+  }
+
+  pdf.save("track-layout.pdf");
 }
 
 export default function TrackDesigner() {
@@ -2458,6 +2664,32 @@ boundaryViolations.length === 0 ? (
     </div>
   )}
 </div>
+
+<button
+  type="button"
+  onClick={() =>
+    exportTrackLayoutPdf(
+      safeLength,
+      safeWidth,
+      rostrum,
+      placedPieces,
+      pickingList
+    )
+  }
+  disabled={placedPieces.length === 0}
+  style={{
+    marginTop: "10px",
+    padding: "8px 12px",
+    borderRadius: "8px",
+    border: "1px solid rgba(0, 0, 0, 0.16)",
+    background: placedPieces.length === 0 ? "#eee" : "#fff",
+    cursor: placedPieces.length === 0 ? "not-allowed" : "pointer",
+    fontWeight: 600,
+  }}
+>
+  Export PDF
+</button>
+
 
 <div className="piece-controls">
   <div className="piece-controls-info">
