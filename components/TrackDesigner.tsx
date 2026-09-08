@@ -653,29 +653,78 @@ function findDisconnectedEndpoints(
     }
 
     const centre = markerCentre(marker);
-    const angle = (straight.rotation * Math.PI) / 180;
+
+    const straightAngle =
+      (straight.rotation * Math.PI) / 180;
 
     const direction = {
-      x: Math.cos(angle),
-      y: Math.sin(angle),
+      x: Math.cos(straightAngle),
+      y: Math.sin(straightAngle),
     };
 
-    const expectedCentres = [
-      {
-        x: endpoint.x - direction.x * MARKER_RADIUS_METRES,
-        y: endpoint.y - direction.y * MARKER_RADIUS_METRES,
-      },
-      {
-        x: endpoint.x + direction.x * MARKER_RADIUS_METRES,
-        y: endpoint.y + direction.y * MARKER_RADIUS_METRES,
-      },
-    ];
+    const fromEndpoint = {
+      x: centre.x - endpoint.x,
+      y: centre.y - endpoint.y,
+    };
 
-    return expectedCentres.some(
-      (expectedCentre) =>
-        distanceBetween(centre, expectedCentre) <=
-        CONNECTION_TOLERANCE_METRES
+    const distanceFromEndpoint = Math.hypot(
+      fromEndpoint.x,
+      fromEndpoint.y
     );
+
+    /*
+     * The marker is 30 cm in diameter, so its centre must be
+     * 15 cm from the straight endpoint when its edge touches it.
+     *
+     * Allow the same 35 cm connection tolerance used elsewhere.
+     */
+    if (
+      Math.abs(
+        distanceFromEndpoint - MARKER_RADIUS_METRES
+      ) > CONNECTION_TOLERANCE_METRES
+    ) {
+      return false;
+    }
+
+    /*
+     * The marker centre must also lie on the straight's
+     * centreline. This prevents a marker beside the endpoint
+     * from incorrectly counting as an attachment.
+     */
+    const alongStraight =
+      fromEndpoint.x * direction.x +
+      fromEndpoint.y * direction.y;
+
+    const perpendicularDistance = Math.abs(
+      fromEndpoint.x * direction.y -
+        fromEndpoint.y * direction.x
+    );
+
+    if (perpendicularDistance > CONNECTION_TOLERANCE_METRES) {
+      return false;
+    }
+
+    /*
+     * The marker must be outside the straight, not sitting
+     * along the track surface itself.
+     *
+     * The sign is determined by which endpoint we are testing.
+     */
+    const [start, end] = getPieceEndpoints(straight);
+
+    const distanceToStart = distanceBetween(endpoint, start);
+    const isStart =
+      distanceToStart <= CONNECTION_TOLERANCE_METRES;
+
+    if (isStart && alongStraight > 0) {
+      return false;
+    }
+
+    if (!isStart && alongStraight < 0) {
+      return false;
+    }
+
+    return true;
   }
 
   function isConnectedToYellowMarker(
