@@ -633,25 +633,100 @@ function findDisconnectedEndpoints(
     );
   }
 
+  function markerCentre(piece: PlacedPiece): CanvasPoint {
+    return {
+      x: (piece.x / 100) * safeLength,
+      y: (piece.y / 100) * safeWidth,
+    };
+  }
+
+  function yellowMarkerConnectsToStraightEndpoint(
+    marker: PlacedPiece,
+    straight: PlacedPiece,
+    endpoint: CanvasPoint
+  ) {
+    if (
+      marker.type !== "yellow-marker" ||
+      straight.type !== "straight"
+    ) {
+      return false;
+    }
+
+    const centre = markerCentre(marker);
+    const angle = (straight.rotation * Math.PI) / 180;
+
+    const direction = {
+      x: Math.cos(angle),
+      y: Math.sin(angle),
+    };
+
+    const expectedCentres = [
+      {
+        x: endpoint.x - direction.x * MARKER_RADIUS_METRES,
+        y: endpoint.y - direction.y * MARKER_RADIUS_METRES,
+      },
+      {
+        x: endpoint.x + direction.x * MARKER_RADIUS_METRES,
+        y: endpoint.y + direction.y * MARKER_RADIUS_METRES,
+      },
+    ];
+
+    return expectedCentres.some(
+      (expectedCentre) =>
+        distanceBetween(centre, expectedCentre) <=
+        CONNECTION_TOLERANCE_METRES
+    );
+  }
+
+  function isConnectedToYellowMarker(
+    piece: PlacedPiece,
+    endpoint: CanvasPoint
+  ) {
+    if (piece.type !== "straight") {
+      return false;
+    }
+
+    return pieces.some((marker) =>
+      yellowMarkerConnectsToStraightEndpoint(
+        marker,
+        piece,
+        endpoint
+      )
+    );
+  }
+
   const requiredEndpoints = pieces.flatMap((piece) =>
     getRequiredEndpoints(piece).map((endpoint) => ({
       instanceId: piece.instanceId,
       endpoint,
+      piece,
     }))
   );
 
-  return requiredEndpoints.filter(({ instanceId, endpoint }) => {
-    if (isEndpointOnBoundary(endpoint)) {
-      return false;
-    }
+  return requiredEndpoints.filter(
+    ({ instanceId, endpoint, piece }) => {
+      if (isEndpointOnBoundary(endpoint)) {
+        return false;
+      }
 
-    return !requiredEndpoints.some(
-      (other) =>
-        other.instanceId !== instanceId &&
-        distanceBetween(endpoint, other.endpoint) <=
-          CONNECTION_TOLERANCE_METRES
-    );
-  });
+      const connectedToTrack = requiredEndpoints.some(
+        (other) =>
+          other.instanceId !== instanceId &&
+          distanceBetween(endpoint, other.endpoint) <=
+            CONNECTION_TOLERANCE_METRES
+      );
+
+      if (connectedToTrack) {
+        return false;
+      }
+
+      if (isConnectedToYellowMarker(piece, endpoint)) {
+        return false;
+      }
+
+      return true;
+    }
+  );
 }
 
 function findBoundaryViolations(
