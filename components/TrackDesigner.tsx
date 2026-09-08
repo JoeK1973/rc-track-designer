@@ -61,6 +61,11 @@ type DisconnectedEndpoint = {
   endpoint: CanvasPoint;
 };
 
+type BoundaryViolation = {
+  instanceId: string;
+  amount: number;
+};
+
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 function isHorizontal(rotation: number) {
@@ -636,6 +641,72 @@ function findDisconnectedEndpoints(
   });
 }
 
+function findBoundaryViolations(
+  pieces: PlacedPiece[]
+): BoundaryViolation[] {
+  const TRACK_HALF_WIDTH_METRES = 0.1;
+  const violations: BoundaryViolation[] = [];
+
+  for (const piece of pieces) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    if (
+      piece.type === "yellow-marker" ||
+      piece.type === "red-marker"
+    ) {
+      const centreX = (piece.x / 100) * safeLength;
+      const centreY = (piece.y / 100) * safeWidth;
+
+      minX = centreX - MARKER_RADIUS_METRES;
+      maxX = centreX + MARKER_RADIUS_METRES;
+      minY = centreY - MARKER_RADIUS_METRES;
+      maxY = centreY + MARKER_RADIUS_METRES;
+    } else {
+      const [start, end] = getPieceEndpoints(piece);
+
+      minX =
+        Math.min(start.x, end.x) -
+        TRACK_HALF_WIDTH_METRES;
+
+      maxX =
+        Math.max(start.x, end.x) +
+        TRACK_HALF_WIDTH_METRES;
+
+      minY =
+        Math.min(start.y, end.y) -
+        TRACK_HALF_WIDTH_METRES;
+
+      maxY =
+        Math.max(start.y, end.y) +
+        TRACK_HALF_WIDTH_METRES;
+    }
+
+    const outsideLeft = Math.max(0, -minX);
+    const outsideRight = Math.max(0, maxX - safeLength);
+    const outsideTop = Math.max(0, -minY);
+    const outsideBottom = Math.max(0, maxY - safeWidth);
+
+    const amount = Math.max(
+      outsideLeft,
+      outsideRight,
+      outsideTop,
+      outsideBottom
+    );
+
+    if (amount > 0) {
+      violations.push({
+        instanceId: piece.instanceId,
+        amount,
+      });
+    }
+  }
+
+  return violations;
+}
+
 function snapYellowMarkerPosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPieces: PlacedPiece[]
@@ -1175,6 +1246,21 @@ useEffect(() => {
 const disconnectedEndpoints = useMemo(
   () => findDisconnectedEndpoints(placedPieces),
   [placedPieces]
+);
+
+const boundaryViolations = useMemo(
+  () => findBoundaryViolations(placedPieces),
+  [placedPieces, safeLength, safeWidth]
+);
+
+const boundaryViolationIds = useMemo(
+  () =>
+    new Set(
+      boundaryViolations.map(
+        ({ instanceId }) => instanceId
+      )
+    ),
+  [boundaryViolations]
 );
 
   const disconnectedPieceIds = useMemo(
@@ -1756,14 +1842,17 @@ setSnapIndicator(null);
           </div>
 
 <div
-  className={`track-validation ${
-    disconnectedEndpoints.length === 0 && collidingPieceIds.length === 0
-      ? "valid"
-      : "warning"
-  }`}
+className={`track-validation ${
+  disconnectedEndpoints.length === 0 &&
+  collidingPieceIds.length === 0 &&
+  boundaryViolations.length === 0
+    ? "valid"
+    : "warning"
+}`}
 >
-  {disconnectedEndpoints.length === 0 &&
-  collidingPieceIds.length === 0 ? (
+{disconnectedEndpoints.length === 0 &&
+collidingPieceIds.length === 0 &&
+boundaryViolations.length === 0 ? (
     <>
       <strong>✓ Track layout looks valid</strong>
       <span>
@@ -1791,6 +1880,17 @@ setSnapIndicator(null);
             {collidingPieceIds.length === 1 ? "piece" : "pieces"}
           </>
         )}
+
+        {boundaryViolations.length > 0 && (
+  <>
+    {(disconnectedEndpoints.length > 0 ||
+      collidingPieceIds.length > 0) &&
+      " · "}
+    {boundaryViolations.length} piece
+    {boundaryViolations.length === 1 ? "" : "s"} outside the track boundary
+  </>
+)}
+        
       </span>
 
 <small>
@@ -1810,6 +1910,11 @@ setSnapIndicator(null);
 
   {collidingPieceIds.length > 0 &&
     "Move highlighted pieces apart to remove overlaps."}
+{boundaryViolations.length > 0 &&
+  ` Move the highlighted piece${
+    boundaryViolations.length === 1 ? "" : "s"
+  } back inside the track area.`}
+  
 </small>
     </>
   )}
@@ -2025,6 +2130,8 @@ className={`placed-piece ${piece.type} ${
   collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
 } ${
   disconnectedPieceIds.has(piece.instanceId) ? "disconnected" : ""
+} ${
+  boundaryViolationIds.has(piece.instanceId) ? "boundary-warning" : ""
 }`}
         style={{
           left: `${piece.x}%`,
