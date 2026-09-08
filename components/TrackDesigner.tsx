@@ -812,37 +812,18 @@ function snapPieceToBoundary(
   const centreX = (piece.x / 100) * safeLength;
   const centreY = (piece.y / 100) * safeWidth;
 
-  const rotation = normaliseRotation(piece.rotation);
-
-  const isCompatibleWithBoundary = (
-    boundary: "top" | "bottom" | "left" | "right"
-  ) => {
-    const requiredPerpendicular =
-      boundary === "top" || boundary === "bottom"
-        ? 90
-        : 0;
-
-    const perpendicularDifference = Math.min(
-      Math.abs(rotation - requiredPerpendicular),
-      360 - Math.abs(rotation - requiredPerpendicular)
-    );
-
-    const diagonalDifference = Math.min(
-      Math.abs(rotation - (requiredPerpendicular + 45)),
-      360 - Math.abs(rotation - (requiredPerpendicular + 45))
-    );
-
-    const otherDiagonalDifference = Math.min(
-      Math.abs(rotation - (requiredPerpendicular + 135)),
-      360 - Math.abs(rotation - (requiredPerpendicular + 135))
-    );
-
-    return (
-      perpendicularDifference <= 0.001 ||
-      diagonalDifference <= 0.001 ||
-      otherDiagonalDifference <= 0.001
-    );
-  };
+  /*
+   * Boundary snapping does not change rotation.
+   *
+   * Track pieces are rotated in 45° increments, so every permitted
+   * orientation is either perpendicular to a boundary or 45° to it.
+   *
+   * 0° and 180° are equivalent for a vertical boundary.
+   * 90° and 270° are equivalent for a horizontal boundary.
+   * 45°, 135°, 225° and 315° are 45° to the boundary.
+   *
+   * Therefore no additional angle filtering is required here.
+   */
 
   if (
     piece.type === "yellow-marker" ||
@@ -850,28 +831,24 @@ function snapPieceToBoundary(
   ) {
     const boundaries = [
       {
-        name: "top" as const,
         distance: centreY,
         x: centreX,
         y: MARKER_RADIUS_METRES,
         target: { x: centreX, y: 0 },
       },
       {
-        name: "bottom" as const,
         distance: safeWidth - centreY,
         x: centreX,
         y: safeWidth - MARKER_RADIUS_METRES,
         target: { x: centreX, y: safeWidth },
       },
       {
-        name: "left" as const,
         distance: centreX,
         x: MARKER_RADIUS_METRES,
         y: centreY,
         target: { x: 0, y: centreY },
       },
       {
-        name: "right" as const,
         distance: safeLength - centreX,
         x: safeLength - MARKER_RADIUS_METRES,
         y: centreY,
@@ -879,13 +856,22 @@ function snapPieceToBoundary(
       },
     ];
 
-    const compatibleBoundaries = boundaries.filter(
-      (boundary) =>
-        boundary.distance <= SNAP_DISTANCE_METRES &&
-        isCompatibleWithBoundary(boundary.name)
-    );
+    const closest = boundaries
+      .filter(
+        (boundary) =>
+          boundary.distance <= SNAP_DISTANCE_METRES
+      )
+      .reduce<
+        (typeof boundaries)[number] | null
+      >(
+        (best, boundary) =>
+          !best || boundary.distance < best.distance
+            ? boundary
+            : best,
+        null
+      );
 
-    if (compatibleBoundaries.length === 0) {
+    if (!closest) {
       return {
         x: piece.x,
         y: piece.y,
@@ -893,13 +879,6 @@ function snapPieceToBoundary(
         target: null,
       };
     }
-
-    const closest = compatibleBoundaries.reduce(
-      (best, boundary) =>
-        boundary.distance < best.distance
-          ? boundary
-          : best
-    );
 
     return {
       ...metresToCanvasPoint({
@@ -926,22 +905,18 @@ function snapPieceToBoundary(
   for (const endpoint of endpoints) {
     const boundaries = [
       {
-        name: "top" as const,
         distance: Math.abs(endpoint.y),
         target: { x: endpoint.x, y: 0 },
       },
       {
-        name: "bottom" as const,
         distance: Math.abs(safeWidth - endpoint.y),
         target: { x: endpoint.x, y: safeWidth },
       },
       {
-        name: "left" as const,
         distance: Math.abs(endpoint.x),
         target: { x: 0, y: endpoint.y },
       },
       {
-        name: "right" as const,
         distance: Math.abs(safeLength - endpoint.x),
         target: { x: safeLength, y: endpoint.y },
       },
@@ -950,7 +925,6 @@ function snapPieceToBoundary(
     for (const boundary of boundaries) {
       if (
         boundary.distance <= SNAP_DISTANCE_METRES &&
-        isCompatibleWithBoundary(boundary.name) &&
         (!closest || boundary.distance < closest.distance)
       ) {
         closest = {
