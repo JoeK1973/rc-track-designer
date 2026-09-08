@@ -359,6 +359,171 @@ function getRequiredEndpoints(
   return [start];
 }
                               
+type ConnectorRequirements = {
+  tPiece: number;
+  fortyFive: number;
+  straightJoin: number;
+};
+
+type ConnectionEndpoint = {
+  instanceId: string;
+  piece: PlacedPiece;
+  endpoint: CanvasPoint;
+};
+
+type ConnectionNode = {
+  endpoints: ConnectionEndpoint[];
+  point: CanvasPoint;
+};
+
+function findConnectionNodes(pieces: PlacedPiece[]): ConnectionNode[] {
+  const CONNECTION_TOLERANCE_METRES = 0.35;
+
+  const requiredEndpoints: ConnectionEndpoint[] = pieces.flatMap((piece) =>
+    getRequiredEndpoints(piece).map((endpoint) => ({
+      instanceId: piece.instanceId,
+      piece,
+      endpoint,
+    }))
+  );
+
+  const nodes: ConnectionNode[] = [];
+
+  for (const connectionEndpoint of requiredEndpoints) {
+    const existingNode = nodes.find((node) =>
+      node.endpoints.some(
+        (existingEndpoint) =>
+          existingEndpoint.instanceId !== connectionEndpoint.instanceId &&
+          distanceBetween(existingEndpoint.endpoint, connectionEndpoint.endpoint) <=
+            CONNECTION_TOLERANCE_METRES
+      )
+    );
+
+    if (!existingNode) {
+      nodes.push({
+        endpoints: [connectionEndpoint],
+        point: { ...connectionEndpoint.endpoint },
+      });
+      continue;
+    }
+
+    existingNode.endpoints.push(connectionEndpoint);
+
+    const totalX = existingNode.endpoints.reduce(
+      (sum, item) => sum + item.endpoint.x,
+      0
+    );
+    const totalY = existingNode.endpoints.reduce(
+      (sum, item) => sum + item.endpoint.y,
+      0
+    );
+
+    existingNode.point = {
+      x: totalX / existingNode.endpoints.length,
+      y: totalY / existingNode.endpoints.length,
+    };
+  }
+
+  return nodes.filter((node) => {
+    const uniquePieceIds = new Set(
+      node.endpoints.map((endpoint) => endpoint.instanceId)
+    );
+
+    return uniquePieceIds.size >= 2;
+  });
+}
+
+function getConnectionDirection(
+  connectionEndpoint: ConnectionEndpoint
+): CanvasPoint {
+  const centre = {
+    x: (connectionEndpoint.piece.x / 100) * safeLength,
+    y: (connectionEndpoint.piece.y / 100) * safeWidth,
+  };
+
+  const dx = centre.x - connectionEndpoint.endpoint.x;
+  const dy = centre.y - connectionEndpoint.endpoint.y;
+  const length = Math.hypot(dx, dy);
+
+  if (length === 0) {
+    return { x: 0, y: 0 };
+  }
+
+  return {
+    x: dx / length,
+    y: dy / length,
+  };
+}
+
+function angleBetweenDirections(
+  first: CanvasPoint,
+  second: CanvasPoint
+): number {
+  const dot = first.x * second.x + first.y * second.y;
+  const firstLength = Math.hypot(first.x, first.y);
+  const secondLength = Math.hypot(second.x, second.y);
+
+  if (firstLength === 0 || secondLength === 0) {
+    return 0;
+  }
+
+  const cosine = Math.max(
+    -1,
+    Math.min(1, dot / (firstLength * secondLength))
+  );
+
+  return Math.acos(cosine) * (180 / Math.PI);
+}
+
+function calculateConnectorRequirements(
+  pieces: PlacedPiece[]
+): ConnectorRequirements {
+  const CONNECTOR_ANGLE_TOLERANCE_DEGREES = 10;
+  const requirements: ConnectorRequirements = {
+    tPiece: 0,
+    fortyFive: 0,
+    straightJoin: 0,
+  };
+
+  const connectionNodes = findConnectionNodes(pieces);
+
+  for (const node of connectionNodes) {
+    const uniquePieces = Array.from(
+      new Map(
+        node.endpoints.map((endpoint) => [endpoint.instanceId, endpoint])
+      ).values()
+    );
+
+    if (uniquePieces.length === 3) {
+      requirements.tPiece += 1;
+      continue;
+    }
+
+    if (uniquePieces.length !== 2) {
+      continue;
+    }
+
+    const firstDirection = getConnectionDirection(uniquePieces[0]);
+    const secondDirection = getConnectionDirection(uniquePieces[1]);
+    const angle = angleBetweenDirections(firstDirection, secondDirection);
+
+    if (
+      Math.abs(angle - 180) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
+    ) {
+      requirements.straightJoin += 1;
+      continue;
+    }
+
+    if (
+      Math.abs(angle - 135) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
+    ) {
+      requirements.fortyFive += 1;
+    }
+  }
+
+  return requirements;
+}
+
 function metresToCanvasPoint(point: CanvasPoint) {
   return {
     x: (point.x / safeLength) * 100,
@@ -653,78 +818,29 @@ function findDisconnectedEndpoints(
     }
 
     const centre = markerCentre(marker);
-
-    const straightAngle =
-      (straight.rotation * Math.PI) / 180;
+    const angle = (straight.rotation * Math.PI) / 180;
 
     const direction = {
-      x: Math.cos(straightAngle),
-      y: Math.sin(straightAngle),
+      x: Math.cos(angle),
+      y: Math.sin(angle),
     };
 
-    const fromEndpoint = {
-      x: centre.x - endpoint.x,
-      y: centre.y - endpoint.y,
-    };
+    const expectedCentres = [
+      {
+        x: endpoint.x - direction.x * MARKER_RADIUS_METRES,
+        y: endpoint.y - direction.y * MARKER_RADIUS_METRES,
+      },
+      {
+        x: endpoint.x + direction.x * MARKER_RADIUS_METRES,
+        y: endpoint.y + direction.y * MARKER_RADIUS_METRES,
+      },
+    ];
 
-    const distanceFromEndpoint = Math.hypot(
-      fromEndpoint.x,
-      fromEndpoint.y
+    return expectedCentres.some(
+      (expectedCentre) =>
+        distanceBetween(centre, expectedCentre) <=
+        CONNECTION_TOLERANCE_METRES
     );
-
-    /*
-     * The marker is 30 cm in diameter, so its centre must be
-     * 15 cm from the straight endpoint when its edge touches it.
-     *
-     * Allow the same 35 cm connection tolerance used elsewhere.
-     */
-    if (
-      Math.abs(
-        distanceFromEndpoint - MARKER_RADIUS_METRES
-      ) > CONNECTION_TOLERANCE_METRES
-    ) {
-      return false;
-    }
-
-    /*
-     * The marker centre must also lie on the straight's
-     * centreline. This prevents a marker beside the endpoint
-     * from incorrectly counting as an attachment.
-     */
-    const alongStraight =
-      fromEndpoint.x * direction.x +
-      fromEndpoint.y * direction.y;
-
-    const perpendicularDistance = Math.abs(
-      fromEndpoint.x * direction.y -
-        fromEndpoint.y * direction.x
-    );
-
-    if (perpendicularDistance > CONNECTION_TOLERANCE_METRES) {
-      return false;
-    }
-
-    /*
-     * The marker must be outside the straight, not sitting
-     * along the track surface itself.
-     *
-     * The sign is determined by which endpoint we are testing.
-     */
-    const [start, end] = getPieceEndpoints(straight);
-
-    const distanceToStart = distanceBetween(endpoint, start);
-    const isStart =
-      distanceToStart <= CONNECTION_TOLERANCE_METRES;
-
-    if (isStart && alongStraight > 0) {
-      return false;
-    }
-
-    if (!isStart && alongStraight < 0) {
-      return false;
-    }
-
-    return true;
   }
 
   function isConnectedToYellowMarker(
@@ -1488,6 +1604,12 @@ const boundaryViolationIds = useMemo(
   [disconnectedEndpoints]
 );
 
+const connectorRequirements = useMemo(
+  () => calculateConnectorRequirements(placedPieces),
+  [placedPieces]
+);
+
+
 function selectNextValidationIssue() {
   if (disconnectedEndpoints.length === 0) return;
 
@@ -2139,6 +2261,51 @@ boundaryViolations.length === 0 ? (
     </>
   )}
 </div>
+
+{(connectorRequirements.tPiece > 0 ||
+  connectorRequirements.fortyFive > 0 ||
+  connectorRequirements.straightJoin > 0) && (
+  <div
+    style={{
+      margin: "0 0 12px",
+      padding: "12px 14px",
+      border: "1px solid rgba(0, 0, 0, 0.12)",
+      borderRadius: "10px",
+      background: "rgba(255, 255, 255, 0.72)",
+    }}
+  >
+    <strong style={{ display: "block", marginBottom: "8px" }}>
+      Connector requirements
+    </strong>
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr auto",
+        gap: "4px 16px",
+        fontSize: "0.9rem",
+      }}
+    >
+      {connectorRequirements.tPiece > 0 && (
+        <>
+          <span>T-Piece</span>
+          <strong>{connectorRequirements.tPiece}</strong>
+        </>
+      )}
+      {connectorRequirements.fortyFive > 0 && (
+        <>
+          <span>45°</span>
+          <strong>{connectorRequirements.fortyFive}</strong>
+        </>
+      )}
+      {connectorRequirements.straightJoin > 0 && (
+        <>
+          <span>Straight Join</span>
+          <strong>{connectorRequirements.straightJoin}</strong>
+        </>
+      )}
+    </div>
+  </div>
+)}
 
 <div className="piece-controls">
   <div className="piece-controls-info">
