@@ -60,71 +60,37 @@ function TrackPreview({ track }: { track: TrackDesign }) {
 
       <div
         className="track-preview-grid"
-        style={
-          {
-            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
-          } as React.CSSProperties
-        }
+        style={{
+          aspectRatio: `${trackLength} / ${trackWidth}`,
+        }}
       >
-        <svg
-          viewBox={`0 0 ${trackLength} ${trackWidth}`}
-          preserveAspectRatio="xMidYMid meet"
-          className="track-preview-svg"
-        >
-          {pieces.map((piece) => {
-            const centreX = (piece.x / 100) * trackLength;
-            const centreY = (piece.y / 100) * trackWidth;
+        {pieces.map((piece) => {
+const pieceLengthPercent =
+  (piece.length / trackLength) * 100;
 
-            const angle = (piece.rotation * Math.PI) / 180;
-            const halfLength = piece.length / 2;
+          return (
+            <div
+              key={piece.instanceId}
+              className={`track-preview-piece ${
+                piece.type === "oval"
+                  ? "track-preview-piece-oval"
+                  : ""
+              }`}
+              style={{
+left: `${piece.x}%`,
+top: `${piece.y}%`,
+                width: `${pieceLengthPercent}%`,
+                transform: `translate(-50%, -50%) rotate(${piece.rotation}deg)`,
+              }}
+            >
+              <div className="track-preview-piece-line" />
 
-            const x1 =
-              centreX - Math.cos(angle) * halfLength;
-
-            const y1 =
-              centreY - Math.sin(angle) * halfLength;
-
-            const x2 =
-              centreX + Math.cos(angle) * halfLength;
-
-            const y2 =
-              centreY + Math.sin(angle) * halfLength;
-
-            return (
-              <g key={piece.instanceId}>
-                <line
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  className={
-                    piece.type === "oval"
-                      ? "track-preview-svg-oval"
-                      : "track-preview-svg-piece"
-                  }
-                />
-
-                {piece.type === "oval" && (
-                  <>
-                    <circle
-                      cx={x1}
-                      cy={y1}
-                      r="0.12"
-                      className="track-preview-svg-oval-end"
-                    />
-
-                    <circle
-                      cx={x2}
-                      cy={y2}
-                      r="0.12"
-                      className="track-preview-svg-oval-end"
-                    />
-                  </>
-                )}
-              </g>
-            );
-          })}
-        </svg>
+              {piece.type === "oval" && (
+                <div className="track-preview-piece-oval-end" />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -234,7 +200,7 @@ export default function TracksPage() {
     return (
       <main className="tracks-page">
         <section className="tracks-empty">
-          <h1>My Saved Tracks</h1>
+          <h1>My Tracks</h1>
           <p>Please log in to view your saved track designs.</p>
 
           <Link href="/account" className="tracks-primary-button">
@@ -250,9 +216,9 @@ export default function TracksPage() {
       <div className="tracks-page-header">
         <div>
           <p className="eyebrow">YOUR TRACK DESIGNS</p>
-          <h1>My Saved Tracks</h1>
+          <h1>My Tracks</h1>
           <p>
-            View the RC track layouts you have created and saved.
+            View and manage the RC track layouts you have created.
           </p>
         </div>
 
@@ -276,7 +242,7 @@ export default function TracksPage() {
 
       {!loading && !error && tracks.length === 0 && (
         <div className="tracks-empty">
-          <h2>No saved tracks yet</h2>
+          <h2>No tracks yet</h2>
           <p>
             Create your first RC track layout in the Track Designer.
           </p>
@@ -329,7 +295,7 @@ export default function TracksPage() {
     href={`/designer?track=${track.id}`}
     className="saved-track-open-button"
   >
-    Open track
+    Open
   </Link>
 
   <button
@@ -338,7 +304,7 @@ export default function TracksPage() {
     onClick={() => deleteTrack(track.id, track.name)}
     disabled={deletingTrackId === track.id}
   >
-    {deletingTrackId === track.id ? "Deleting..." : "Delete"}
+    {deletingTrackId === track.id ? "Deleting…" : "Delete"}
   </button>
 </div>
             </article>
