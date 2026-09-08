@@ -658,46 +658,20 @@ function findBoundaryViolations(
   pieces: PlacedPiece[]
 ): BoundaryViolation[] {
   const TRACK_HALF_WIDTH_METRES = 0.1;
-  const BOUNDARY_TOLERANCE_METRES = 0.35;
+  const BOUNDARY_EPSILON_METRES = 0.000001;
   const violations: BoundaryViolation[] = [];
 
-  function isPointOnBoundary(point: CanvasPoint) {
-    return (
-      point.x <= BOUNDARY_TOLERANCE_METRES ||
-      point.x >= safeLength - BOUNDARY_TOLERANCE_METRES ||
-      point.y <= BOUNDARY_TOLERANCE_METRES ||
-      point.y >= safeWidth - BOUNDARY_TOLERANCE_METRES
-    );
-  }
-
-  function markerIsValidAtBoundary(piece: PlacedPiece) {
-    const centreX = (piece.x / 100) * safeLength;
-    const centreY = (piece.y / 100) * safeWidth;
-
-    const distances = [
-      centreX,
-      safeLength - centreX,
-      centreY,
-      safeWidth - centreY,
-    ];
-
-    return distances.some(
-      (distance) =>
-        distance >= MARKER_RADIUS_METRES &&
-        distance <=
-          MARKER_RADIUS_METRES + BOUNDARY_TOLERANCE_METRES
-    );
-  }
-
   for (const piece of pieces) {
+    /*
+     * Markers are circular 30 cm pieces.
+     *
+     * Their complete circular footprint must remain inside the
+     * track area. Touching the boundary is allowed.
+     */
     if (
       piece.type === "yellow-marker" ||
       piece.type === "red-marker"
     ) {
-      if (markerIsValidAtBoundary(piece)) {
-        continue;
-      }
-
       const centreX = (piece.x / 100) * safeLength;
       const centreY = (piece.y / 100) * safeWidth;
 
@@ -718,7 +692,7 @@ function findBoundaryViolations(
         outsideBottom
       );
 
-      if (amount > 0) {
+      if (amount > BOUNDARY_EPSILON_METRES) {
         violations.push({
           instanceId: piece.instanceId,
           amount,
@@ -728,47 +702,68 @@ function findBoundaryViolations(
       continue;
     }
 
+    /*
+     * Normal track pieces are 20 cm wide rectangles.
+     *
+     * Calculate the four actual corners of the physical track
+     * surface from the centreline and its rotation.
+     *
+     * This is important for 45 degree pieces because an
+     * axis-aligned bounding box does not represent their actual
+     * physical footprint.
+     */
     const [start, end] = getPieceEndpoints(piece);
 
-    /*
-     * A track piece whose endpoint is snapped to the boundary is
-     * deliberately terminated there. It is considered correctly
-     * inside the track area, even though the physical track width
-     * reaches the boundary.
-     */
-    if (isPointOnBoundary(start) || isPointOnBoundary(end)) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const centrelineLength = Math.hypot(dx, dy);
+
+    if (centrelineLength === 0) {
       continue;
     }
 
-    const minX =
-      Math.min(start.x, end.x) -
-      TRACK_HALF_WIDTH_METRES;
+    const perpendicular = {
+      x: (-dy / centrelineLength) * TRACK_HALF_WIDTH_METRES,
+      y: (dx / centrelineLength) * TRACK_HALF_WIDTH_METRES,
+    };
 
-    const maxX =
-      Math.max(start.x, end.x) +
-      TRACK_HALF_WIDTH_METRES;
+    const corners = [
+      {
+        x: start.x + perpendicular.x,
+        y: start.y + perpendicular.y,
+      },
+      {
+        x: start.x - perpendicular.x,
+        y: start.y - perpendicular.y,
+      },
+      {
+        x: end.x + perpendicular.x,
+        y: end.y + perpendicular.y,
+      },
+      {
+        x: end.x - perpendicular.x,
+        y: end.y - perpendicular.y,
+      },
+    ];
 
-    const minY =
-      Math.min(start.y, end.y) -
-      TRACK_HALF_WIDTH_METRES;
+    let amount = 0;
 
-    const maxY =
-      Math.max(start.y, end.y) +
-      TRACK_HALF_WIDTH_METRES;
+    for (const corner of corners) {
+      amount = Math.max(
+        amount,
+        -corner.x,
+        corner.x - safeLength,
+        -corner.y,
+        corner.y - safeWidth
+      );
+    }
 
-    const outsideLeft = Math.max(0, -minX);
-    const outsideRight = Math.max(0, maxX - safeLength);
-    const outsideTop = Math.max(0, -minY);
-    const outsideBottom = Math.max(0, maxY - safeWidth);
-
-    const amount = Math.max(
-      outsideLeft,
-      outsideRight,
-      outsideTop,
-      outsideBottom
-    );
-
-    if (amount > 0) {
+    /*
+     * Touching the boundary is valid.
+     * Only a genuine amount outside the track area creates
+     * a boundary violation.
+     */
+    if (amount > BOUNDARY_EPSILON_METRES) {
       violations.push({
         instanceId: piece.instanceId,
         amount,
