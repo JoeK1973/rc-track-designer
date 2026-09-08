@@ -460,6 +460,7 @@ export default function TrackDesigner() {
   const [trackWidth, setTrackWidth] = useState(8);
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
   const [settingsOpen, setSettingsOpen] = useState(true);
+  const [pickingListOpen, setPickingListOpen] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -2510,6 +2511,49 @@ setSnapIndicator(null);
     </button>
     
     <button
+      type="button"
+      onClick={() =>
+        exportTrackLayoutPdf(
+          designName,
+          safeLength,
+          safeWidth,
+          rostrum,
+          placedPieces,
+          pickingList
+        )
+      }
+      disabled={placedPieces.length === 0}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "7px",
+        minHeight: "38px",
+        padding: "9px 15px",
+        borderRadius: "9px",
+        border: "1px solid #1d4ed8",
+        background: placedPieces.length === 0 ? "#e5e7eb" : "#2563eb",
+        color: placedPieces.length === 0 ? "#9ca3af" : "#ffffff",
+        cursor: placedPieces.length === 0 ? "not-allowed" : "pointer",
+        fontWeight: 700,
+        boxShadow:
+          placedPieces.length === 0
+            ? "none"
+            : "0 2px 5px rgba(37, 99, 235, 0.22)",
+      }}
+      title={
+        placedPieces.length === 0
+          ? "Add track pieces before exporting"
+          : "Export the track layout as a PDF"
+      }
+    >
+      <span aria-hidden="true" style={{ fontSize: "1rem", lineHeight: 1 }}>
+        📄
+      </span>
+      Export PDF
+    </button>
+
+    <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
     >
@@ -2784,10 +2828,41 @@ boundaryViolations.length === 0 ? (
     background: "rgba(255, 255, 255, 0.72)",
   }}
 >
-  <strong style={{ display: "block", marginBottom: "8px" }}>
-    Picking list
-  </strong>
+  <button
+    type="button"
+    onClick={() => setPickingListOpen((open) => !open)}
+    aria-expanded={pickingListOpen}
+    style={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      width: "100%",
+      padding: 0,
+      margin: "0 0 8px",
+      border: 0,
+      background: "transparent",
+      color: "inherit",
+      cursor: "pointer",
+      font: "inherit",
+      textAlign: "left",
+    }}
+  >
+    <strong>Picking list</strong>
+    <span
+      aria-hidden="true"
+      style={{
+        fontSize: "0.85rem",
+        opacity: 0.65,
+        transform: pickingListOpen ? "rotate(180deg)" : "rotate(0deg)",
+        transition: "transform 120ms ease",
+      }}
+    >
+      ▼
+    </span>
+  </button>
 
+  {pickingListOpen && (
+  <>
   {pickingList.length === 0 ? (
     <span style={{ fontSize: "0.9rem", opacity: 0.7 }}>
       Add track pieces to build the picking list.
@@ -2833,33 +2908,9 @@ boundaryViolations.length === 0 ? (
       )}
     </div>
   )}
+  </>
+  )}
 </div>
-
-<button
-  type="button"
-  onClick={() =>
-    exportTrackLayoutPdf(
-      designName,
-      safeLength,
-      safeWidth,
-      rostrum,
-      placedPieces,
-      pickingList
-    )
-  }
-  disabled={placedPieces.length === 0}
-  style={{
-    marginTop: "10px",
-    padding: "8px 12px",
-    borderRadius: "8px",
-    border: "1px solid rgba(0, 0, 0, 0.16)",
-    background: placedPieces.length === 0 ? "#eee" : "#fff",
-    cursor: placedPieces.length === 0 ? "not-allowed" : "pointer",
-    fontWeight: 600,
-  }}
->
-  Export PDF
-</button>
 
 
 <div className="piece-controls">
