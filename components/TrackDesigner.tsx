@@ -294,13 +294,26 @@ useEffect(() => {
     };
   }
 
-
-
 function getPieceEndpoints(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">
 ): [CanvasPoint, CanvasPoint] {
   const centreX = (piece.x / 100) * safeLength;
   const centreY = (piece.y / 100) * safeWidth;
+
+  // Markers are circular and do not have track endpoints.
+  // Return their centre twice so existing geometry functions
+  // never treat them as a 30 cm straight track piece.
+  if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker"
+  ) {
+    const centre = {
+      x: centreX,
+      y: centreY,
+    };
+
+    return [centre, centre];
+  }
 
   const angle = (piece.rotation * Math.PI) / 180;
   const halfLength = piece.length / 2;
@@ -532,9 +545,18 @@ function segmentDistance(
 }
 
 function piecesCollide(
-  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
   otherPiece: PlacedPiece
 ) {
+    if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker" ||
+    otherPiece.type === "yellow-marker" ||
+    otherPiece.type === "red-marker"
+  ) {
+    return false;
+  }
+  
   const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
   const [otherStart, otherEnd] = getPieceEndpoints(otherPiece);
 
@@ -618,6 +640,18 @@ function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
   otherPieces: PlacedPiece[]
 ) {
+    // Markers use their own attachment rules and must not use
+  // normal track-piece endpoint snapping.
+  if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker"
+  ) {
+    return {
+      x: piece.x,
+      y: piece.y,
+      rotation: piece.rotation,
+    };
+  }
   const SNAP_DISTANCE_METRES = 0.35;
 
   const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
@@ -711,6 +745,12 @@ function findSnapTarget(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation">,
   otherPieces: PlacedPiece[]
 ): CanvasPoint | null {
+    if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker"
+  ) {
+    return null;
+  }
   const SNAP_DISTANCE_METRES = 0.35;
 
   const [pieceStart, pieceEnd] = getPieceEndpoints(piece);
@@ -1280,13 +1320,35 @@ setSnapIndicator(null);
     </>
   )}
 
-  {piece.type === "yellow-marker" && (
-    <span className="piece-dot yellow-marker"></span>
-  )}
+{piece.type === "yellow-marker" && (
+  <span
+    className="piece-dot yellow-marker"
+    style={{
+      display: "block",
+      width: "22px",
+      height: "22px",
+      borderRadius: "50%",
+      background: "#f2c94c",
+      border: "2px solid #d8a900",
+      boxSizing: "border-box",
+    }}
+  />
+)}
 
-  {piece.type === "red-marker" && (
-    <span className="piece-dot red-marker"></span>
-  )}
+{piece.type === "red-marker" && (
+  <span
+    className="piece-dot red-marker"
+    style={{
+      display: "block",
+      width: "22px",
+      height: "22px",
+      borderRadius: "50%",
+      background: "#e4503b",
+      border: "2px solid #c93427",
+      boxSizing: "border-box",
+    }}
+  />
+)}
 </div>
                     <div>
 <strong>
@@ -1658,11 +1720,33 @@ className={`placed-piece ${piece.type} ${
 )}
 
 {piece.type === "yellow-marker" && (
-  <span className="placed-dot yellow-marker"></span>
+  <span
+    className="placed-dot yellow-marker"
+    style={{
+      display: "block",
+      width: "100%",
+      aspectRatio: "1 / 1",
+      borderRadius: "50%",
+      background: "#f2c94c",
+      border: "2px solid #d8a900",
+      boxSizing: "border-box",
+    }}
+  />
 )}
 
 {piece.type === "red-marker" && (
-  <span className="placed-dot red-marker"></span>
+  <span
+    className="placed-dot red-marker"
+    style={{
+      display: "block",
+      width: "100%",
+      aspectRatio: "1 / 1",
+      borderRadius: "50%",
+      background: "#e4503b",
+      border: "2px solid #c93427",
+      boxSizing: "border-box",
+    }}
+  />
 )}
       </div>
 
@@ -1704,19 +1788,67 @@ className={`placed-piece ${piece.type} ${
 })}
 
 {dragPreview && (
-                <div
-                  className={`placed-piece drag-preview ${dragPreview.type}`}
-                  style={{
-                    left: `${dragPreview.x}%`,
-                    top: `${dragPreview.y}%`,
-                    width: `${previewLengthPercent}%`,
-                    transform: "translate(-50%, -50%)",
-                  }}
-                >
-                  <span className="placed-line"></span>
-                  {dragPreview.type === "oval" && <span className="placed-oval"></span>}
-                  <span className="placed-length label-above">{formatLength(dragPreview.length)}</span>
-                </div>
+  <div
+    className={`placed-piece drag-preview ${dragPreview.type}`}
+    style={{
+      left: `${dragPreview.x}%`,
+      top: `${dragPreview.y}%`,
+      width: `${previewLengthPercent}%`,
+      aspectRatio:
+        dragPreview.type === "yellow-marker" ||
+        dragPreview.type === "red-marker"
+          ? "1 / 1"
+          : undefined,
+      transform: "translate(-50%, -50%)",
+    }}
+  >
+    {(dragPreview.type === "straight" ||
+      dragPreview.type === "oval") && (
+      <span className="placed-line"></span>
+    )}
+
+    {dragPreview.type === "oval" && (
+      <span className="placed-oval"></span>
+    )}
+
+    {dragPreview.type === "yellow-marker" && (
+      <span
+        className="placed-dot yellow-marker"
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%",
+          borderRadius: "50%",
+          background: "#f2c94c",
+          border: "2px solid #d8a900",
+          boxSizing: "border-box",
+        }}
+      />
+    )}
+
+    {dragPreview.type === "red-marker" && (
+      <span
+        className="placed-dot red-marker"
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%",
+          borderRadius: "50%",
+          background: "#e4503b",
+          border: "2px solid #c93427",
+          boxSizing: "border-box",
+        }}
+      />
+    )}
+
+    {dragPreview.type !== "yellow-marker" &&
+      dragPreview.type !== "red-marker" && (
+        <span className="placed-length label-above">
+          {formatLength(dragPreview.length)}
+        </span>
+      )}
+  </div>
+)}
               )}
 
               {snapIndicator && (
