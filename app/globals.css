@@ -947,6 +947,31 @@
   opacity:.8;
 }
 
+.validation-action{
+  appearance:none;
+  border:0;
+  padding:0;
+  margin:0;
+  background:none;
+  color:inherit;
+  font:inherit;
+  font-weight:600;
+  text-decoration:underline;
+  text-decoration-thickness:1px;
+  text-underline-offset:2px;
+  cursor:pointer;
+}
+
+.validation-action:hover{
+  opacity:.75;
+}
+
+.validation-action:focus-visible{
+  outline:2px solid currentColor;
+  outline-offset:3px;
+  border-radius:3px;
+}
+
 .track-validation.valid{
   border-color:rgba(45,140,75,.25);
   background:#f5fbf7;
