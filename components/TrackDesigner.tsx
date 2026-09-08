@@ -26,7 +26,7 @@ import { formatLength } from "@/lib/formatLength";
 
 type Piece = {
   id: string;
-  type: "straight" | "oval" | "yellow-dot" | "red-dot";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
@@ -67,6 +67,9 @@ function isHorizontal(rotation: number) {
   const normalised = normaliseRotation(rotation);
   return normalised === 0 || normalised === 180;
 }
+
+const MARKER_DIAMETER_METRES = 0.3;
+const MARKER_RADIUS_METRES = MARKER_DIAMETER_METRES / 2;
 
 function labelPosition(piece: { x: number; rotation?: number }) {
   if (piece.rotation === undefined || isHorizontal(piece.rotation)) return "above";
@@ -318,6 +321,14 @@ function getPieceEndpoints(
 function getRequiredEndpoints(
   piece: PlacedPiece
 ): CanvasPoint[] {
+  // Markers are deliberately not required track endpoints.
+  if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker"
+  ) {
+    return [];
+  }
+
   const [start, end] = getPieceEndpoints(piece);
 
   // Straight pieces must have both ends connected.
@@ -861,8 +872,8 @@ function changeSelectedLength(direction: -1 | 1) {
   if (
     !selectedPieceId ||
     !selectedPiece ||
-    selectedPiece.type === "yellow-dot" ||
-    selectedPiece.type === "red-dot" ||
+selectedPiece.type === "yellow-marker" ||
+selectedPiece.type === "red-marker" ||
     availableLengths.length === 0
   ) {
     return;
@@ -1269,17 +1280,17 @@ setSnapIndicator(null);
     </>
   )}
 
-  {piece.type === "yellow-dot" && (
-    <span className="piece-dot yellow-dot"></span>
+  {piece.type === "yellow-marker" && (
+    <span className="piece-dot yellow-marker"></span>
   )}
 
-  {piece.type === "red-dot" && (
-    <span className="piece-dot red-dot"></span>
+  {piece.type === "red-marker" && (
+    <span className="piece-dot red-marker"></span>
   )}
 </div>
                     <div>
 <strong>
-  {piece.type === "yellow-dot" || piece.type === "red-dot"
+  {piece.type === "yellow-marker" || piece.type === "red-marker"
     ? "30 cm"
     : formatLength(piece.length)}
 </strong>
@@ -1289,7 +1300,7 @@ setSnapIndicator(null);
     ? "Straight"
     : piece.type === "oval"
       ? "Oval end"
-      : piece.type === "yellow-dot"
+      : piece.type === "yellow-marker"
         ? "Yellow marker"
         : "Red marker"}
 </span>
@@ -1382,17 +1393,18 @@ setSnapIndicator(null);
     {selectedPiece ? (
       <>
 <strong>
-  {selectedPiece.type === "straight"
-    ? "Straight"
-    : selectedPiece.type === "oval"
-      ? "Oval end"
-      : selectedPiece.type === "yellow-dot"
-        ? "Yellow marker"
-        : "Red marker"}{" "}
-  ·{" "}
-  {selectedPiece.type === "yellow-dot" || selectedPiece.type === "red-dot"
-    ? "30 cm"
-    : formatLength(selectedPiece.length)}
+{selectedPiece.type === "straight"
+  ? "Straight"
+  : selectedPiece.type === "oval"
+    ? "Oval end"
+    : selectedPiece.type === "yellow-marker"
+      ? "Yellow marker"
+      : "Red marker"}{" "}
+·{" "}
+{selectedPiece.type === "yellow-marker" ||
+selectedPiece.type === "red-marker"
+  ? "30 cm"
+  : formatLength(selectedPiece.length)}
 </strong>
         <span>
           Rotation: {selectedPiece.rotation}° ·{" "}
@@ -1551,10 +1563,13 @@ setSnapIndicator(null);
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
 
 {placedPieces.map((piece) => {
-  const lengthPercent = Math.min(
-    100,
-    (piece.length / safeLength) * 100
-  );
+const lengthPercent =
+  piece.type === "yellow-marker" || piece.type === "red-marker"
+    ? (MARKER_DIAMETER_METRES / safeLength) * 100
+    : Math.min(
+        100,
+        (piece.length / safeLength) * 100
+      );
 
   const position = labelPosition(piece);
 
@@ -1642,22 +1657,24 @@ className={`placed-piece ${piece.type} ${
   <span className="placed-oval"></span>
 )}
 
-{piece.type === "yellow-dot" && (
-  <span className="placed-dot yellow-dot"></span>
+{piece.type === "yellow-marker" && (
+  <span className="placed-dot yellow-marker"></span>
 )}
 
-{piece.type === "red-dot" && (
-  <span className="placed-dot red-dot"></span>
+{piece.type === "red-marker" && (
+  <span className="placed-dot red-marker"></span>
 )}
       </div>
 
-      <span
-        key={`${piece.instanceId}-label`}
-        className={`placed-length-canvas label-${position}`}
-        style={labelStyle}
-      >
-        {formatLength(piece.length)}
-      </span>
+      {piece.type !== "yellow-marker" && piece.type !== "red-marker" && (
+  <span
+    key={`${piece.instanceId}-label`}
+    className={`placed-length-canvas label-${position}`}
+    style={labelStyle}
+  >
+    {formatLength(piece.length)}
+  </span>
+)}
     </>
    );
 })}
