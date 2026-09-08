@@ -157,8 +157,19 @@ function exportTrackLayoutPdf(
 
   const layoutX = margin + pickingWidth + gap;
   const layoutY = 18;
-  const layoutWidth = pageWidth - layoutX - margin;
-  const layoutHeight = pageHeight - layoutY - margin;
+  const availableWidth = pageWidth - layoutX - margin;
+  const availableHeight = pageHeight - layoutY - margin;
+
+  // The printed track boundary must preserve the exact editor aspect ratio.
+  // Do not stretch the 19m × 12m track to fill the available PDF area.
+  const trackBoxWidth = Math.min(
+    availableWidth,
+    availableHeight * (trackLength / trackWidth)
+  );
+  const trackBoxHeight = trackBoxWidth * (trackWidth / trackLength);
+
+  const layoutWidth = trackBoxWidth;
+  const layoutHeight = trackBoxHeight;
 
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(16);
@@ -216,15 +227,13 @@ function exportTrackLayoutPdf(
   pdf.setLineWidth(0.4);
   pdf.rect(layoutX, layoutY, layoutWidth, layoutHeight);
 
-  const scale = Math.min(
-    layoutWidth / trackLength,
-    layoutHeight / trackWidth
-  );
+  // One uniform scale is used for both axes, exactly as in the editor.
+  const scale = layoutWidth / trackLength;
 
   const drawnWidth = trackLength * scale;
   const drawnHeight = trackWidth * scale;
-  const originX = layoutX + (layoutWidth - drawnWidth) / 2;
-  const originY = layoutY + (layoutHeight - drawnHeight) / 2;
+  const originX = layoutX;
+  const originY = layoutY;
 
   const toPdfX = (metres: number) => originX + metres * scale;
   const toPdfY = (metres: number) => originY + metres * scale;
