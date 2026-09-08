@@ -1095,3 +1095,25 @@
 .saved-track-select-control { position:absolute; top:12px; right:12px; z-index:5; display:inline-flex; align-items:center; gap:7px; padding:7px 9px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.08); }
 .saved-track-select-control input { width:16px; height:16px; margin:0; accent-color:currentColor; cursor:pointer; }
 @media (max-width:800px) { .tracks-header-actions { width:100%; justify-content:flex-start; } .tracks-selection-toolbar { align-items:flex-start; flex-direction:column; } }
+
+
+/* Clearer 8.10H export workflow */
+.tracks-selection-toolbar-copy { display:flex; flex-direction:column; gap:3px; }
+.tracks-selection-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.tracks-cancel-button {
+  min-height:42px;
+  padding:0 16px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--text);
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+}
+.tracks-cancel-button:hover:not(:disabled) { transform:translateY(-1px); }
+.tracks-cancel-button:disabled { opacity:.45; cursor:not-allowed; }
+
+@media (max-width:800px) {
+  .tracks-selection-actions { width:100%; justify-content:flex-start; }
+}
