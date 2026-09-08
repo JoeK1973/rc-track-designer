@@ -988,9 +988,6 @@ export default function AccountPage() {
                   <a
                     href={`/designer?track=${encodeURIComponent(track.id)}`}
                     className="saved-track-open-button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                    }}
                   >
                     Open track
                   </a>
