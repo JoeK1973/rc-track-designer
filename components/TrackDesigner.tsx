@@ -803,6 +803,194 @@ function snapRedMarkerPosition(
     target: closest.target,
   };
 }
+
+function snapPieceToBoundary(
+  piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">
+) {
+  const SNAP_DISTANCE_METRES = 0.35;
+
+  const centreX = (piece.x / 100) * safeLength;
+  const centreY = (piece.y / 100) * safeWidth;
+
+  const rotation = normaliseRotation(piece.rotation);
+
+  const isCompatibleWithBoundary = (
+    boundary: "top" | "bottom" | "left" | "right"
+  ) => {
+    const requiredPerpendicular =
+      boundary === "top" || boundary === "bottom"
+        ? 90
+        : 0;
+
+    const perpendicularDifference = Math.min(
+      Math.abs(rotation - requiredPerpendicular),
+      360 - Math.abs(rotation - requiredPerpendicular)
+    );
+
+    const diagonalDifference = Math.min(
+      Math.abs(rotation - (requiredPerpendicular + 45)),
+      360 - Math.abs(rotation - (requiredPerpendicular + 45))
+    );
+
+    const otherDiagonalDifference = Math.min(
+      Math.abs(rotation - (requiredPerpendicular + 135)),
+      360 - Math.abs(rotation - (requiredPerpendicular + 135))
+    );
+
+    return (
+      perpendicularDifference <= 0.001 ||
+      diagonalDifference <= 0.001 ||
+      otherDiagonalDifference <= 0.001
+    );
+  };
+
+  if (
+    piece.type === "yellow-marker" ||
+    piece.type === "red-marker"
+  ) {
+    const boundaries = [
+      {
+        name: "top" as const,
+        distance: centreY,
+        x: centreX,
+        y: MARKER_RADIUS_METRES,
+        target: { x: centreX, y: 0 },
+      },
+      {
+        name: "bottom" as const,
+        distance: safeWidth - centreY,
+        x: centreX,
+        y: safeWidth - MARKER_RADIUS_METRES,
+        target: { x: centreX, y: safeWidth },
+      },
+      {
+        name: "left" as const,
+        distance: centreX,
+        x: MARKER_RADIUS_METRES,
+        y: centreY,
+        target: { x: 0, y: centreY },
+      },
+      {
+        name: "right" as const,
+        distance: safeLength - centreX,
+        x: safeLength - MARKER_RADIUS_METRES,
+        y: centreY,
+        target: { x: safeLength, y: centreY },
+      },
+    ];
+
+    const compatibleBoundaries = boundaries.filter(
+      (boundary) =>
+        boundary.distance <= SNAP_DISTANCE_METRES &&
+        isCompatibleWithBoundary(boundary.name)
+    );
+
+    if (compatibleBoundaries.length === 0) {
+      return {
+        x: piece.x,
+        y: piece.y,
+        rotation: piece.rotation,
+        target: null,
+      };
+    }
+
+    const closest = compatibleBoundaries.reduce(
+      (best, boundary) =>
+        boundary.distance < best.distance
+          ? boundary
+          : best
+    );
+
+    return {
+      ...metresToCanvasPoint({
+        x: closest.x,
+        y: closest.y,
+      }),
+      rotation: piece.rotation,
+      target: closest.target,
+    };
+  }
+
+  const [start, end] = getPieceEndpoints(piece);
+
+  const endpoints = [start, end];
+
+  let closest:
+    | {
+        distance: number;
+        endpoint: CanvasPoint;
+        target: CanvasPoint;
+      }
+    | null = null;
+
+  for (const endpoint of endpoints) {
+    const boundaries = [
+      {
+        name: "top" as const,
+        distance: Math.abs(endpoint.y),
+        target: { x: endpoint.x, y: 0 },
+      },
+      {
+        name: "bottom" as const,
+        distance: Math.abs(safeWidth - endpoint.y),
+        target: { x: endpoint.x, y: safeWidth },
+      },
+      {
+        name: "left" as const,
+        distance: Math.abs(endpoint.x),
+        target: { x: 0, y: endpoint.y },
+      },
+      {
+        name: "right" as const,
+        distance: Math.abs(safeLength - endpoint.x),
+        target: { x: safeLength, y: endpoint.y },
+      },
+    ];
+
+    for (const boundary of boundaries) {
+      if (
+        boundary.distance <= SNAP_DISTANCE_METRES &&
+        isCompatibleWithBoundary(boundary.name) &&
+        (!closest || boundary.distance < closest.distance)
+      ) {
+        closest = {
+          distance: boundary.distance,
+          endpoint,
+          target: boundary.target,
+        };
+      }
+    }
+  }
+
+  if (!closest) {
+    return {
+      x: piece.x,
+      y: piece.y,
+      rotation: piece.rotation,
+      target: null,
+    };
+  }
+
+  const centre = {
+    x: (piece.x / 100) * safeLength,
+    y: (piece.y / 100) * safeWidth,
+  };
+
+  const snappedCentre = {
+    x:
+      centre.x +
+      (closest.target.x - closest.endpoint.x),
+    y:
+      centre.y +
+      (closest.target.y - closest.endpoint.y),
+  };
+
+  return {
+    ...metresToCanvasPoint(snappedCentre),
+    rotation: piece.rotation,
+    target: closest.target,
+  };
+}
   
 function snapPiecePosition(
   piece: Pick<PlacedPiece, "x" | "y" | "length" | "rotation" | "type">,
@@ -827,6 +1015,16 @@ if (piece.type === "red-marker") {
     rotation: snapped.rotation,
   };
 }
+
+  const boundarySnap = snapPieceToBoundary(piece);
+
+  if (boundarySnap.target) {
+    return {
+      x: boundarySnap.x,
+      y: boundarySnap.y,
+      rotation: boundarySnap.rotation,
+    };
+  }
 
   const SNAP_DISTANCE_METRES = 0.35;
 
@@ -882,6 +1080,16 @@ if (piece.type === "red-marker") {
   }
 
   if (!closest) {
+    const boundarySnap = snapPieceToBoundary(piece);
+
+    if (boundarySnap.target) {
+      return {
+        x: boundarySnap.x,
+        y: boundarySnap.y,
+        rotation: boundarySnap.rotation,
+      };
+    }
+
     return {
       x: piece.x,
       y: piece.y,
@@ -979,7 +1187,11 @@ if (piece.type === "red-marker") {
     }
   }
 
-  return closest?.targetEndpoint ?? null;
+  if (closest) {
+    return closest.targetEndpoint;
+  }
+
+  return snapPieceToBoundary(piece).target;
 }
 
 useEffect(() => {
