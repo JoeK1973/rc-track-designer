@@ -235,7 +235,7 @@ function exportTrackLayoutPdf(
   // Keep the visible edge of ROSTRUM 0.1 px from the actual
   // track boundary. jsPDF's rotated text uses the text width as part
   // of the transformed anchor position, so account for that explicitly.
-  const rostrumGap = 0.0661458;
+  const rostrumGap = 0.1322917;
   const rostrumTextWidth = pdf.getTextWidth("ROSTRUM");
   const rostrumTextHeight = pdf.getTextDimensions("ROSTRUM").h;
 
@@ -357,7 +357,7 @@ function exportTrackLayoutPdf(
     // Horizontal pieces are always labelled above.
     const trackCentreX = trackLength / 2;
     // Leave a clear visible gap so the larger labels never touch the track.
-    const labelGap = 0.35;
+    const labelGap = 0.70;
 
     let labelX = midpointX;
     let labelY = midpointY;
