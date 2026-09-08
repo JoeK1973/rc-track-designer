@@ -972,50 +972,38 @@ function snapPieceToBoundary(
     piece.type === "yellow-marker" ||
     piece.type === "red-marker"
   ) {
-const boundaries = [
-  {
-    distance: Math.abs(centreY - MARKER_RADIUS_METRES),
-    x: centreX,
-    y: MARKER_RADIUS_METRES,
-    target: { x: centreX, y: 0 },
-  },
-  {
-    distance: Math.abs(
-      safeWidth - centreY - MARKER_RADIUS_METRES
-    ),
-    x: centreX,
-    y: safeWidth - MARKER_RADIUS_METRES,
-    target: { x: centreX, y: safeWidth },
-  },
-  {
-    distance: Math.abs(centreX - MARKER_RADIUS_METRES),
-    x: MARKER_RADIUS_METRES,
-    y: centreY,
-    target: { x: 0, y: centreY },
-  },
-  {
-    distance: Math.abs(
-      safeLength - centreX - MARKER_RADIUS_METRES
-    ),
-    x: safeLength - MARKER_RADIUS_METRES,
-    y: centreY,
-    target: { x: safeLength, y: centreY },
-  },
-];
+    /*
+     * Markers are circular. The marker edge, rather than its centre,
+     * must be within the snap distance of the boundary.
+     *
+     * The marker centre is placed exactly one radius inside the
+     * boundary when snapped.
+     */
+    const boundaries = [
       {
-        distance: safeWidth - centreY,
+        distance: Math.abs(centreY - MARKER_RADIUS_METRES),
+        x: centreX,
+        y: MARKER_RADIUS_METRES,
+        target: { x: centreX, y: 0 },
+      },
+      {
+        distance: Math.abs(
+          safeWidth - centreY - MARKER_RADIUS_METRES
+        ),
         x: centreX,
         y: safeWidth - MARKER_RADIUS_METRES,
         target: { x: centreX, y: safeWidth },
       },
       {
-        distance: centreX,
+        distance: Math.abs(centreX - MARKER_RADIUS_METRES),
         x: MARKER_RADIUS_METRES,
         y: centreY,
         target: { x: 0, y: centreY },
       },
       {
-        distance: safeLength - centreX,
+        distance: Math.abs(
+          safeLength - centreX - MARKER_RADIUS_METRES
+        ),
         x: safeLength - MARKER_RADIUS_METRES,
         y: centreY,
         target: { x: safeLength, y: centreY },
