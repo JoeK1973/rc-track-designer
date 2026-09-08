@@ -90,15 +90,21 @@ function labelPosition(piece: { x: number; rotation?: number }) {
 
 
 function getTrackPrintColour(length: number): string {
-  const roundedLength = Math.round(length * 100) / 100;
-  const mappedColour = TRACK_PRINT_COLOURS[String(roundedLength)];
+  const colours: Record<string, string> = {
+    "1": "#3498DB",
+    "1.5": "#9B59B6",
+    "2": "#2ECC71",
+    "2.5": "#F1C40F",
+    "3": "#E67E22",
+    "3.5": "#E74C3C",
+    "4": "#1ABC9C",
+    "5": "#34495E",
+    "6": "#7F8C8D",
+    "7": "#8E44AD",
+    "8": "#27AE60",
+  };
 
-  if (mappedColour) return mappedColour;
-
-  const paletteIndex =
-    Math.abs(Math.round(roundedLength * 100)) % PRINT_COLOUR_PALETTE.length;
-
-  return PRINT_COLOUR_PALETTE[paletteIndex];
+  return colours[String(length)] ?? "#646464";
 }
 
 function getPrintPieceColour(
