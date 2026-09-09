@@ -44,6 +44,7 @@ type PlacedPiece = Piece & {
   x: number;
   y: number;
   rotation: number;
+  locked?: boolean;
 };
 
 type DragPreview = Piece & {
@@ -2275,6 +2276,15 @@ function clearSelection() {
       return;
     }
 
+    const clickedPiece = placedPieces.find((piece) => piece.instanceId === instanceId);
+    if (!clickedPiece || clickedPiece.locked) {
+      setSelectedPieceId(instanceId);
+      setSelectedPieceIds(new Set([instanceId]));
+      movingIdsRef.current = new Set();
+      setMovingId(null);
+      return;
+    }
+
     // Clicking an already-selected piece without CTRL/SHIFT starts moving
     // the whole current selection, just like a Windows multi-selection.
     const nextSelection = selectedPieceIds.has(instanceId)
@@ -2283,7 +2293,11 @@ function clearSelection() {
 
     setSelectedPieceIds(nextSelection);
     setSelectedPieceId(instanceId);
-    movingIdsRef.current = new Set(nextSelection);
+    movingIdsRef.current = new Set(
+      placedPieces
+        .filter((piece) => nextSelection.has(piece.instanceId) && !piece.locked)
+        .map((piece) => piece.instanceId)
+    );
     setMovingId(instanceId);
   }
 
@@ -2296,7 +2310,7 @@ function rotateSelected(direction: -1 | 1) {
   if (readOnly || selectedPieceIds.size === 0) return;
 
   const selectedPieces = placedPieces.filter((piece) =>
-    selectedPieceIds.has(piece.instanceId)
+    selectedPieceIds.has(piece.instanceId) && !piece.locked
   );
 
   if (selectedPieces.length === 0) return;
@@ -2374,6 +2388,7 @@ function changeSelectedLength(direction: -1 | 1) {
     readOnly ||
     !selectedPieceId ||
     !selectedPiece ||
+    selectedPiece.locked ||
 selectedPiece.type === "yellow-marker" ||
 selectedPiece.type === "red-marker" ||
     availableLengths.length === 0
@@ -2406,7 +2421,7 @@ function duplicateSelected() {
   if (readOnly || selectedPieceIds.size === 0) return;
 
   const selectedPieces = placedPieces.filter((piece) =>
-    selectedPieceIds.has(piece.instanceId)
+    selectedPieceIds.has(piece.instanceId) && !piece.locked
   );
 
   if (selectedPieces.length === 0) return;
@@ -2427,8 +2442,37 @@ function duplicateSelected() {
   setSaveMessage('');
 }
 
+function toggleLockSelected() {
+  if (readOnly || selectedPieceIdsRef.current.size === 0) return;
+
+  const selectedPieces = placedPieces.filter((piece) =>
+    selectedPieceIdsRef.current.has(piece.instanceId)
+  );
+
+  if (selectedPieces.length === 0) return;
+
+  const shouldUnlock = selectedPieces.every((piece) => piece.locked);
+  recordHistory();
+
+  setPlacedPieces((current) =>
+    current.map((piece) =>
+      selectedPieceIdsRef.current.has(piece.instanceId)
+        ? { ...piece, locked: !shouldUnlock }
+        : piece
+    )
+  );
+  setSaveMessage("");
+}
+
 function deleteSelected() {
-  const idsToDelete = new Set(selectedPieceIdsRef.current);
+  const idsToDelete = new Set(
+    placedPieces
+      .filter(
+        (piece) =>
+          selectedPieceIdsRef.current.has(piece.instanceId) && !piece.locked
+      )
+      .map((piece) => piece.instanceId)
+  );
 
   if (readOnly || idsToDelete.size === 0) return;
 
@@ -2499,6 +2543,13 @@ useEffect(() => {
       if (redoStack.length === 0) return;
       event.preventDefault();
       redo();
+      return;
+    }
+
+    if (!isModifierPressed && event.key.toLowerCase() === "l") {
+      if (selectedPieceIdsRef.current.size === 0) return;
+      event.preventDefault();
+      toggleLockSelected();
       return;
     }
 
@@ -3438,6 +3489,16 @@ selectedPiece.type === "red-marker"
     </button>
     <button
       type="button"
+      className="lock-piece-button"
+      onClick={toggleLockSelected}
+      disabled={readOnly || selectedPieceIds.size === 0}
+      title="Lock or unlock selected piece(s)"
+    >
+      {selectedPieceIds.size > 0 && selectedPieceIds.size === placedPieces.filter((piece) => selectedPieceIds.has(piece.instanceId) && piece.locked).length ? "🔓" : "🔒"}
+      <span>{selectedPieceIds.size > 0 && selectedPieceIds.size === placedPieces.filter((piece) => selectedPieceIds.has(piece.instanceId) && piece.locked).length ? "Unlock" : "Lock"}</span>
+    </button>
+    <button
+      type="button"
       className="delete-piece-button"
       onClick={deleteSelected}
       disabled={readOnly || selectedPieceIds.size === 0}
@@ -3541,6 +3602,8 @@ className={`placed-piece ${piece.type} ${
   disconnectedPieceIds.has(piece.instanceId) ? "disconnected" : ""
 } ${
   boundaryViolationIds.has(piece.instanceId) ? "boundary-warning" : ""
+} ${
+  piece.locked ? "locked" : ""
 }`}
         style={{
           left: `${piece.x}%`,
@@ -3592,6 +3655,9 @@ className={`placed-piece ${piece.type} ${
 }}
         
       >
+{piece.locked && (
+  <span className="piece-lock-indicator" aria-label="Locked">🔒</span>
+)}
 {(piece.type === "straight" || piece.type === "oval") && (
   <span className="placed-line"></span>
 )}
