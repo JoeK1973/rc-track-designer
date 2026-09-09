@@ -79,7 +79,7 @@ function TrackPreview({ track }: { track: TrackDesign }) {
             width={trackLength}
             height={trackWidth}
             fill="none"
-            stroke="rgba(0, 0, 0, 0.5)"
+            stroke="rgba(255, 255, 255, 0.5)"
             strokeWidth="2"
             vectorEffect="non-scaling-stroke"
             pointerEvents="none"
