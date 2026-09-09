@@ -2423,16 +2423,22 @@ function duplicateSelected() {
 }
 
 function deleteSelected() {
-  if (readOnly || !selectedPieceId) return;
+  if (readOnly || selectedPieceIds.size === 0) return;
+
+  const idsToDelete = new Set(selectedPieceIds);
 
   recordHistory();
 
   setPlacedPieces((current) =>
-      current.filter((piece) => piece.instanceId !== selectedPieceId)
-    );
-    setSelectedPieceId(null);
+    current.filter((piece) => !idsToDelete.has(piece.instanceId))
+  );
+
+  setSelectedPieceId(null);
   setSelectedPieceIds(new Set());
-  }
+  setMovingId(null);
+  movingIdsRef.current = new Set();
+  setSaveMessage('');
+}
 
 function undo() {
   if (readOnly || undoStack.length === 0) return;
