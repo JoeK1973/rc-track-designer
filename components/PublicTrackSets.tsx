@@ -20,6 +20,7 @@ type TrackPiece = {
   id: string;
   type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
+  quantity?: number;
 };
 
 type TrackSet = {
@@ -46,18 +47,30 @@ function getCreator(trackSet: TrackSet) {
 }
 
 function getPieceSummary(pieces: TrackPiece[]) {
-  const grouped = new Map<string, { type: TrackPiece["type"]; length: number; quantity: number }>();
+  const grouped = new Map<
+    string,
+    { type: TrackPiece["type"]; length: number; quantity: number; unlimited: boolean }
+  >();
 
   for (const piece of pieces) {
     const key = `${piece.type}:${piece.length}`;
+    const pieceQuantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
+    const unlimited = pieceQuantity === 0;
+
     const existing = grouped.get(key);
     if (existing) {
-      existing.quantity += 1;
+      if (existing.unlimited || unlimited) {
+        existing.unlimited = true;
+        existing.quantity = 0;
+      } else {
+        existing.quantity += Number.isFinite(pieceQuantity) ? Math.max(0, Math.floor(pieceQuantity)) : 1;
+      }
     } else {
       grouped.set(key, {
         type: piece.type,
         length: piece.length,
-        quantity: 1,
+        quantity: unlimited ? 0 : Number.isFinite(pieceQuantity) ? Math.max(0, Math.floor(pieceQuantity)) : 1,
+        unlimited,
       });
     }
   }
@@ -66,6 +79,16 @@ function getPieceSummary(pieces: TrackPiece[]) {
     if (a.type !== b.type) return a.type.localeCompare(b.type);
     return a.length - b.length;
   });
+}
+
+function getInventoryTotal(pieces: TrackPiece[]) {
+  let total = 0;
+  for (const piece of pieces) {
+    const quantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
+    if (quantity === 0) return "Unlimited";
+    total += Number.isFinite(quantity) ? Math.max(0, Math.floor(quantity)) : 1;
+  }
+  return String(total);
 }
 
 export default function PublicTrackSets() {
@@ -156,6 +179,7 @@ export default function PublicTrackSets() {
           id: crypto.randomUUID(),
           type: piece.type,
           length: piece.length,
+          quantity: piece.quantity === undefined ? 1 : piece.quantity,
         })),
         visibility: "private",
         createdAt: serverTimestamp(),
@@ -267,7 +291,7 @@ export default function PublicTrackSets() {
                 )}
 
                 <div className="public-track-set-summary">
-                  <strong>{trackSet.pieces?.length ?? 0} pieces</strong>
+                  <strong>{getInventoryTotal(trackSet.pieces ?? [])} inventory pieces</strong>
                   <span>Inventory</span>
                 </div>
 
@@ -297,7 +321,7 @@ export default function PublicTrackSets() {
                           ? "—"
                           : formatLength(item.length)}
                       </strong>
-                      <span>× {item.quantity}</span>
+                      <span>× {item.unlimited ? "Unlimited" : item.quantity}</span>
                     </div>
                   ))}
                 </div>
