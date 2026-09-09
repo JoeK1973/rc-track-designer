@@ -1,11 +1,428 @@
-import Header from "@/components/Header";
-import PublicTrackSets from "@/components/PublicTrackSets";
+"use client";
 
-export default function PublicTrackSetsPage() {
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import {
+  addDoc,
+  collection,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  where,
+} from "firebase/firestore";
+
+import { auth } from "@/lib/firebase";
+import { db } from "@/lib/firestore";
+import { formatLength } from "@/lib/formatLength";
+
+type PreviewPiece = {
+  instanceId: string;
+  type: "straight" | "oval" | "yellow-marker" | "red-marker";
+  length: number;
+  rotation: number;
+  x: number;
+  y: number;
+};
+
+type TrackDesign = {
+  id: string;
+  name: string;
+  ownerId: string;
+  ownerName?: string;
+  ownerEmail?: string;
+  visibility?: "private" | "public";
+  trackLength: number;
+  trackWidth: number;
+  rostrum: string;
+  trackSetId: string;
+  placedPieces: unknown[];
+  createdAt?: { toDate?: () => Date };
+  updatedAt?: { toDate?: () => Date };
+};
+
+function TrackPreview({ track }: { track: TrackDesign }) {
+  const pieces = Array.isArray(track.placedPieces)
+    ? (track.placedPieces as PreviewPiece[])
+    : [];
+
+  const trackLength = Number(track.trackLength) || 12;
+  const trackWidth = Number(track.trackWidth) || 8;
+
   return (
-    <>
-      <Header />
-      <PublicTrackSets />
-    </>
+    <div
+      className="track-preview public-track-preview"
+      style={{ aspectRatio: `${trackLength} / ${trackWidth}` }}
+    >
+      <div
+        className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
+      >
+        ROSTRUM
+      </div>
+
+      <div
+        className="track-preview-grid"
+        style={
+          {
+            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
+          } as React.CSSProperties
+        }
+      >
+        <svg
+          viewBox={`0 0 ${trackLength} ${trackWidth}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="track-preview-svg"
+        >
+          <rect
+            x="0"
+            y="0"
+            width={trackLength}
+            height={trackWidth}
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.5)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+          {pieces.map((piece) => {
+            const centreX = (piece.x / 100) * trackLength;
+            const centreY = (piece.y / 100) * trackWidth;
+            const angle = (piece.rotation * Math.PI) / 180;
+            const halfLength = Number(piece.length) / 2;
+
+            if (
+              piece.type === "yellow-marker" ||
+              piece.type === "red-marker"
+            ) {
+              return (
+                <circle
+                  key={piece.instanceId}
+                  cx={centreX}
+                  cy={centreY}
+                  r="0.15"
+                  className={
+                    piece.type === "yellow-marker"
+                      ? "track-preview-svg-yellow-marker"
+                      : "track-preview-svg-red-marker"
+                  }
+                />
+              );
+            }
+
+            const x1 = centreX - Math.cos(angle) * halfLength;
+            const y1 = centreY - Math.sin(angle) * halfLength;
+            const x2 = centreX + Math.cos(angle) * halfLength;
+            const y2 = centreY + Math.sin(angle) * halfLength;
+
+            return (
+              <g key={piece.instanceId}>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  className={
+                    piece.type === "oval"
+                      ? "track-preview-svg-oval"
+                      : "track-preview-svg-piece"
+                  }
+                />
+                {piece.type === "oval" && (
+                  <>
+                    <circle
+                      cx={x1}
+                      cy={y1}
+                      r="0.12"
+                      className="track-preview-svg-oval-end"
+                    />
+                    <circle
+                      cx={x2}
+                      cy={y2}
+                      r="0.12"
+                      className="track-preview-svg-oval-end"
+                    />
+                  </>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function formatDate(timestamp?: { toDate?: () => Date }) {
+  if (!timestamp?.toDate) return "Just saved";
+
+  return timestamp.toDate().toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export default function PublicTracksPage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [tracks, setTracks] = useState<TrackDesign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [copyingTrackId, setCopyingTrackId] = useState<string | null>(null);
+  const [copyMessage, setCopyMessage] = useState("");
+
+  useEffect(() => {
+    let unsubscribeTracks: (() => void) | undefined;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+
+      if (unsubscribeTracks) {
+        unsubscribeTracks();
+        unsubscribeTracks = undefined;
+      }
+
+      if (!currentUser) {
+        setTracks([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+
+      const publicTracksQuery = query(
+        collection(db, "trackDesigns"),
+        where("visibility", "==", "public")
+      );
+
+      unsubscribeTracks = onSnapshot(
+        publicTracksQuery,
+        (snapshot) => {
+          const publicTracks = snapshot.docs
+            .map((trackDoc) => ({
+              id: trackDoc.id,
+              ...(trackDoc.data() as Omit<TrackDesign, "id">),
+            }))
+            .sort((a, b) => {
+              const aTime = a.updatedAt?.toDate?.()?.getTime() ?? 0;
+              const bTime = b.updatedAt?.toDate?.()?.getTime() ?? 0;
+              return bTime - aTime;
+            });
+
+          setTracks(publicTracks);
+          setLoading(false);
+        },
+        (snapshotError) => {
+          console.error(snapshotError);
+          setError(
+            snapshotError.message ||
+              "Unable to load public track designs."
+          );
+          setLoading(false);
+        }
+      );
+    });
+
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeTracks) unsubscribeTracks();
+    };
+  }, []);
+
+  const filteredTracks = useMemo(() => {
+    const queryText = search.trim().toLowerCase();
+    if (!queryText) return tracks;
+
+    return tracks.filter((track) =>
+      track.name.toLowerCase().includes(queryText)
+    );
+  }, [tracks, search]);
+
+  async function copyTrack(track: TrackDesign) {
+    if (!user || copyingTrackId) return;
+
+    setCopyingTrackId(track.id);
+    setCopyMessage("");
+
+    try {
+      const copiedTrack = await addDoc(collection(db, "trackDesigns"), {
+        ownerId: user.uid,
+        ownerName: user.displayName || "",
+        ownerEmail: user.email || "",
+        name: `${track.name || "Untitled Track"} (Copy)`,
+        trackLength: Number(track.trackLength) || 12,
+        trackWidth: Number(track.trackWidth) || 8,
+        rostrum: track.rostrum,
+        trackSetId: track.trackSetId,
+        placedPieces: Array.isArray(track.placedPieces)
+          ? track.placedPieces
+          : [],
+        visibility: "private",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      setCopyMessage(`Copied “${track.name}” to your tracks.`);
+      window.location.href = `/designer?track=${encodeURIComponent(
+        copiedTrack.id
+      )}`;
+    } catch (copyError) {
+      console.error(copyError);
+      setError("Unable to copy this track. Please try again.");
+      setCopyingTrackId(null);
+    }
+  }
+
+  if (!loading && !user) {
+    return (
+      <main className="public-tracks-page">
+        <section className="public-tracks-login">
+          <p className="eyebrow">PUBLIC TRACKS</p>
+          <h1>Browse community track designs</h1>
+          <p>
+            Sign in to view public track layouts and make copies for your own
+            collection.
+          </p>
+          <div className="hero-actions">
+            <Link href="/login" className="primary-button">
+              Login
+            </Link>
+            <Link href="/register" className="secondary-button">
+              Create account
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="public-tracks-page">
+      <div className="public-tracks-header">
+        <div>
+          <p className="eyebrow">PUBLIC TRACKS</p>
+          <h1>Community track designs</h1>
+          <p>
+            Browse layouts other racers have chosen to share. Open any track
+            to inspect it in the designer, or make your own private copy.
+          </p>
+        </div>
+
+        <Link href="/designer" className="public-tracks-new-button">
+          + New Track
+        </Link>
+      </div>
+
+      {tracks.length > 0 && (
+        <div className="public-tracks-tools">
+          <label className="public-tracks-search">
+            <span>Search public tracks</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by track name"
+            />
+          </label>
+          <span className="public-tracks-count">
+            {filteredTracks.length} of {tracks.length} tracks
+          </span>
+        </div>
+      )}
+
+      {copyMessage && (
+        <p className="public-tracks-message">{copyMessage}</p>
+      )}
+
+      {loading && (
+        <section className="public-tracks-empty">
+          <p>Loading public track designs...</p>
+        </section>
+      )}
+
+      {!loading && error && (
+        <section className="public-tracks-empty">
+          <h2>Unable to load public tracks</h2>
+          <p>{error}</p>
+        </section>
+      )}
+
+      {!loading && !error && tracks.length === 0 && (
+        <section className="public-tracks-empty">
+          <h2>No public tracks yet</h2>
+          <p>
+            When racers publish track designs, they will appear here.
+          </p>
+        </section>
+      )}
+
+      {!loading &&
+        !error &&
+        tracks.length > 0 &&
+        filteredTracks.length === 0 && (
+          <section className="public-tracks-empty">
+            <h2>No matching tracks</h2>
+            <p>Try a different track name.</p>
+          </section>
+        )}
+
+      {!loading && !error && filteredTracks.length > 0 && (
+        <div className="public-tracks-grid">
+          {filteredTracks.map((track) => (
+            <article className="public-track-card" key={track.id}>
+              <TrackPreview track={track} />
+
+              <div className="public-track-card-header">
+                <div>
+                  <span className="public-track-badge">PUBLIC</span>
+                  <h2>{track.name || "Untitled Track"}</h2>
+                  <p>Updated {formatDate(track.updatedAt ?? track.createdAt)}</p>
+                  <p className="public-track-owner">Created by <strong>{track.ownerName || track.ownerEmail || (track.ownerId === user?.uid ? user?.displayName || user?.email : "Track owner")}</strong></p>
+                </div>
+                <span className="saved-track-piece-count">
+                  {track.placedPieces?.length ?? 0} pieces
+                </span>
+              </div>
+
+              <div className="public-track-details">
+                <div>
+                  <span>Track size</span>
+                  <strong>
+                    {track.trackLength}m × {track.trackWidth}m
+                  </strong>
+                </div>
+                <div>
+                  <span>Rostrum</span>
+                  <strong>
+                    {track.rostrum
+                      ? track.rostrum.charAt(0).toUpperCase() +
+                        track.rostrum.slice(1)
+                      : "Not set"}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="public-track-card-footer">
+                <Link
+                  href={`/designer?track=${encodeURIComponent(track.id)}`}
+                  className="public-track-view-button"
+                >
+                  View track
+                </Link>
+                <button
+                  type="button"
+                  className="public-track-copy-button"
+                  onClick={() => copyTrack(track)}
+                  disabled={copyingTrackId !== null}
+                >
+                  {copyingTrackId === track.id ? "Copying..." : "Make a Copy"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
   );
 }
