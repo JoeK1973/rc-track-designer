@@ -143,19 +143,21 @@ export default function TrackSetManager() {
 
   function addPiece() {
     const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
-    const value = isMarker ? 0 : normaliseLength(length);
+    const value = normaliseLength(length);
 
-    if (!isMarker && !value) {
+    if (!isMarker && (!value || value <= 0)) {
       setMessage("Enter a valid track length greater than zero.");
       return;
     }
+
+    const pieceLength = value ?? 0;
 
     setPieces((current) => [
       ...current,
       {
         id: crypto.randomUUID(),
         type: pieceType,
-        length: value,
+        length: pieceLength,
       },
     ]);
 
