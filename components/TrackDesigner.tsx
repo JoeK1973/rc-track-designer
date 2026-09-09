@@ -2317,12 +2317,22 @@ function rotateSelected(direction: -1 | 1) {
     return;
   }
 
+  // IMPORTANT: x/y are stored as percentages of the track canvas, but the
+  // canvas represents a real-world rectangle whose length and width are not
+  // necessarily equal. Rotate the group in metres, not percentage space, so
+  // distances between connected endpoints are preserved at every angle.
+  const selectedCentres = selectedPieces.map((piece) => ({
+    piece,
+    x: (piece.x / 100) * safeLength,
+    y: (piece.y / 100) * safeWidth,
+  }));
+
   const centreX =
-    selectedPieces.reduce((sum, piece) => sum + piece.x, 0) /
-    selectedPieces.length;
+    selectedCentres.reduce((sum, item) => sum + item.x, 0) /
+    selectedCentres.length;
   const centreY =
-    selectedPieces.reduce((sum, piece) => sum + piece.y, 0) /
-    selectedPieces.length;
+    selectedCentres.reduce((sum, item) => sum + item.y, 0) /
+    selectedCentres.length;
 
   const angle = (direction * 45 * Math.PI) / 180;
   const cos = Math.cos(angle);
@@ -2332,13 +2342,22 @@ function rotateSelected(direction: -1 | 1) {
     current.map((piece) => {
       if (!selectedPieceIds.has(piece.instanceId)) return piece;
 
-      const offsetX = piece.x - centreX;
-      const offsetY = piece.y - centreY;
+      const centre = selectedCentres.find(
+        (item) => item.piece.instanceId === piece.instanceId
+      );
+
+      if (!centre) return piece;
+
+      const offsetX = centre.x - centreX;
+      const offsetY = centre.y - centreY;
+
+      const rotatedX = centreX + offsetX * cos - offsetY * sin;
+      const rotatedY = centreY + offsetX * sin + offsetY * cos;
 
       return {
         ...piece,
-        x: centreX + offsetX * cos - offsetY * sin,
-        y: centreY + offsetX * sin + offsetY * cos,
+        x: (rotatedX / safeLength) * 100,
+        y: (rotatedY / safeWidth) * 100,
         rotation: normaliseRotation(piece.rotation + direction * 45),
       };
     })
