@@ -689,7 +689,7 @@ export default function TrackSetManager() {
 
       <section className="saved-track-sets">
         <div className="saved-track-sets-heading">
-          <div>
+          <div className="saved-track-sets-title">
             <p className="eyebrow">MY TRACK SETS</p>
             <h2>Saved track sets</h2>
           </div>
@@ -722,13 +722,13 @@ export default function TrackSetManager() {
               return (
                 <article className="track-set-card" key={trackSet.id}>
                   <div className="track-set-card-heading">
-                    <div className="track-set-card-title">
+                    <div className="track-set-card-main">
                       <h3>{trackSet.name}</h3>
+                      {trackSet.description && <p>{trackSet.description}</p>}
                       <span className={`track-set-visibility-badge ${isPublic ? "public" : "private"}`}>
                         {isPublic ? "🌐 Public" : "🔒 Private"}
                       </span>
                     </div>
-                    {trackSet.description && <p>{trackSet.description}</p>}
                     <div className="track-set-card-actions">
                       <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
                         ✎ Edit
