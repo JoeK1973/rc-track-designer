@@ -29,6 +29,7 @@ type Piece = {
   id: string;
   type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
+  quantity?: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
 type TrackVisibility = "private" | "public";
@@ -703,7 +704,16 @@ useEffect(() => {
     const availableCounts = new Map<string, number>();
     for (const piece of selectedSet.pieces) {
       const key = keyForPiece(piece);
-      availableCounts.set(key, (availableCounts.get(key) ?? 0) + 1);
+      const quantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
+
+      if (quantity === 0) {
+        availableCounts.set(key, Number.POSITIVE_INFINITY);
+      } else if (Number.isFinite(quantity) && quantity > 0) {
+        const current = availableCounts.get(key);
+        if (current !== Number.POSITIVE_INFINITY) {
+          availableCounts.set(key, (current ?? 0) + Math.floor(quantity));
+        }
+      }
     }
 
     const usedCounts = new Map<string, number>();
@@ -2292,7 +2302,11 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
   event.preventDefault();
   setSelectedPieceId(null);
   setSelectedPieceIds(new Set());
-  setDraggingPiece(piece);
+  setDraggingPiece({
+    id: piece.id,
+    type: piece.type,
+    length: piece.length,
+  });
   setDragPreview(null);
   setSnapIndicator(null);
 }
@@ -3260,6 +3274,9 @@ setSnapIndicator(null);
         ? "Yellow marker"
         : "Red marker"}
 </span>
+<span className="designer-piece-quantity">
+  Qty: {piece.quantity === undefined ? 1 : piece.quantity === 0 ? "Unlimited" : piece.quantity}
+</span>
                     </div>
                   </button>
                 ))}
@@ -3461,14 +3478,14 @@ inventoryIssues.length === 0 ? (
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr auto",
+                  gridTemplateColumns: "minmax(0, 1fr) 72px",
                   gap: "4px 16px",
                 }}
               >
                 {sectionRows.map((row) => (
                   <div key={row.key} style={{ display: "contents" }}>
                     <span>{row.label}</span>
-                    <strong>{row.quantity}</strong>
+                    <strong style={{ textAlign: "right" }}>{row.quantity}</strong>
                   </div>
                 ))}
               </div>
