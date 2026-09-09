@@ -1450,3 +1450,79 @@
   font-weight: 800;
 }
 
+/* Track Set inventory quantities */
+.piece-entry{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px auto;
+  gap:12px;
+  align-items:end;
+}
+.piece-entry > label{
+  min-width:0;
+}
+.track-set-field-help{
+  display:block;
+  margin-top:4px;
+  font-size:12px;
+  font-weight:400;
+  color:var(--muted);
+}
+.piece-list .piece-row{
+  grid-template-columns:42px minmax(0,1fr) auto 82px 34px;
+}
+.piece-quantity-control{
+  display:grid !important;
+  grid-template-columns:auto 54px;
+  gap:6px !important;
+  align-items:center;
+  font-size:12px !important;
+  font-weight:700 !important;
+  color:var(--muted);
+}
+.piece-quantity-control input{
+  width:54px !important;
+  padding:7px 6px !important;
+  text-align:center;
+}
+.saved-piece-list > div{
+  grid-template-columns:35px minmax(0,1fr) auto auto;
+}
+.saved-piece-quantity{
+  color:var(--muted);
+  font-size:12px;
+  font-style:normal;
+  white-space:nowrap;
+}
+@media(max-width:900px){
+  .piece-entry{
+    grid-template-columns:1fr 1fr;
+  }
+  .piece-entry > label:nth-child(3){
+    grid-column:1;
+  }
+  .piece-entry .add-piece-button{
+    grid-column:2;
+  }
+}
+@media(max-width:520px){
+  .piece-entry{
+    grid-template-columns:1fr;
+  }
+  .piece-entry > label:nth-child(3),
+  .piece-entry .add-piece-button{
+    grid-column:auto;
+  }
+  .piece-list .piece-row{
+    grid-template-columns:32px minmax(0,1fr) auto;
+  }
+  .piece-quantity-control{
+    grid-column:2 / 3;
+    grid-row:2;
+    justify-self:start;
+  }
+  .piece-row > button{
+    grid-column:3;
+    grid-row:1 / span 2;
+  }
+}
+
