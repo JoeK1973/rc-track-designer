@@ -16,281 +16,175 @@ import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
 
-type PreviewPiece = {
-  instanceId: string;
-  type: "straight" | "oval" | "yellow-marker" | "red-marker";
+type TrackPiece = {
+  id: string;
+  type: "straight" | "oval";
   length: number;
-  rotation: number;
-  x: number;
-  y: number;
 };
 
-type TrackDesign = {
+type TrackSet = {
   id: string;
   name: string;
+  description?: string;
+  pieces: TrackPiece[];
   ownerId: string;
   ownerName?: string;
   ownerEmail?: string;
   visibility?: "private" | "public";
-  trackLength: number;
-  trackWidth: number;
-  rostrum: string;
-  trackSetId: string;
-  placedPieces: unknown[];
-  createdAt?: { toDate?: () => Date };
-  updatedAt?: { toDate?: () => Date };
+  createdAt?: { seconds?: number } | null;
+  updatedAt?: { seconds?: number } | null;
 };
 
-function TrackPreview({ track }: { track: TrackDesign }) {
-  const pieces = Array.isArray(track.placedPieces)
-    ? (track.placedPieces as PreviewPiece[])
-    : [];
+type SortOption = "newest" | "oldest" | "name-asc" | "name-desc";
 
-  const trackLength = Number(track.trackLength) || 12;
-  const trackWidth = Number(track.trackWidth) || 8;
-
-  return (
-    <div
-      className="track-preview public-track-preview"
-      style={{ aspectRatio: `${trackLength} / ${trackWidth}` }}
-    >
-      <div
-        className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
-      >
-        ROSTRUM
-      </div>
-
-      <div
-        className="track-preview-grid"
-        style={
-          {
-            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
-          } as React.CSSProperties
-        }
-      >
-        <svg
-          viewBox={`0 0 ${trackLength} ${trackWidth}`}
-          preserveAspectRatio="xMidYMid meet"
-          className="track-preview-svg"
-        >
-          <rect
-            x="0"
-            y="0"
-            width={trackLength}
-            height={trackWidth}
-            fill="none"
-            stroke="rgba(255, 255, 255, 0.5)"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-            pointerEvents="none"
-          />
-          {pieces.map((piece) => {
-            const centreX = (piece.x / 100) * trackLength;
-            const centreY = (piece.y / 100) * trackWidth;
-            const angle = (piece.rotation * Math.PI) / 180;
-            const halfLength = Number(piece.length) / 2;
-
-            if (
-              piece.type === "yellow-marker" ||
-              piece.type === "red-marker"
-            ) {
-              return (
-                <circle
-                  key={piece.instanceId}
-                  cx={centreX}
-                  cy={centreY}
-                  r="0.15"
-                  className={
-                    piece.type === "yellow-marker"
-                      ? "track-preview-svg-yellow-marker"
-                      : "track-preview-svg-red-marker"
-                  }
-                />
-              );
-            }
-
-            const x1 = centreX - Math.cos(angle) * halfLength;
-            const y1 = centreY - Math.sin(angle) * halfLength;
-            const x2 = centreX + Math.cos(angle) * halfLength;
-            const y2 = centreY + Math.sin(angle) * halfLength;
-
-            return (
-              <g key={piece.instanceId}>
-                <line
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  className={
-                    piece.type === "oval"
-                      ? "track-preview-svg-oval"
-                      : "track-preview-svg-piece"
-                  }
-                />
-                {piece.type === "oval" && (
-                  <>
-                    <circle
-                      cx={x1}
-                      cy={y1}
-                      r="0.12"
-                      className="track-preview-svg-oval-end"
-                    />
-                    <circle
-                      cx={x2}
-                      cy={y2}
-                      r="0.12"
-                      className="track-preview-svg-oval-end"
-                    />
-                  </>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-    </div>
-  );
+function getTimestamp(trackSet: TrackSet) {
+  return trackSet.updatedAt?.seconds ?? trackSet.createdAt?.seconds ?? 0;
 }
 
-function formatDate(timestamp?: { toDate?: () => Date }) {
-  if (!timestamp?.toDate) return "Just saved";
+function getCreator(trackSet: TrackSet) {
+  return trackSet.ownerName || trackSet.ownerEmail || "Track set owner";
+}
 
-  return timestamp.toDate().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
+function getPieceSummary(pieces: TrackPiece[]) {
+  const grouped = new Map<string, { type: TrackPiece["type"]; length: number; quantity: number }>();
+
+  for (const piece of pieces) {
+    const key = `${piece.type}:${piece.length}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.quantity += 1;
+    } else {
+      grouped.set(key, {
+        type: piece.type,
+        length: piece.length,
+        quantity: 1,
+      });
+    }
+  }
+
+  return Array.from(grouped.values()).sort((a, b) => {
+    if (a.type !== b.type) return a.type.localeCompare(b.type);
+    return a.length - b.length;
   });
 }
 
-export default function PublicTracksPage() {
+export default function PublicTrackSets() {
   const [user, setUser] = useState<User | null>(null);
-  const [tracks, setTracks] = useState<TrackDesign[]>([]);
+  const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
-  const [copyingTrackId, setCopyingTrackId] = useState<string | null>(null);
-  const [copyMessage, setCopyMessage] = useState("");
+  const [sort, setSort] = useState<SortOption>("newest");
+  const [copyingId, setCopyingId] = useState<string | null>(null);
 
   useEffect(() => {
-    let unsubscribeTracks: (() => void) | undefined;
-
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
 
-      if (unsubscribeTracks) {
-        unsubscribeTracks();
-        unsubscribeTracks = undefined;
-      }
-
       if (!currentUser) {
-        setTracks([]);
+        setTrackSets([]);
         setLoading(false);
         return;
       }
 
       setLoading(true);
-      setError("");
+      setMessage("");
 
-      const publicTracksQuery = query(
-        collection(db, "trackDesigns"),
+      const publicTrackSetsQuery = query(
+        collection(db, "trackSets"),
         where("visibility", "==", "public")
       );
 
-      unsubscribeTracks = onSnapshot(
-        publicTracksQuery,
+      const unsubscribeSets = onSnapshot(
+        publicTrackSetsQuery,
         (snapshot) => {
-          const publicTracks = snapshot.docs
-            .map((trackDoc) => ({
-              id: trackDoc.id,
-              ...(trackDoc.data() as Omit<TrackDesign, "id">),
-            }))
-            .sort((a, b) => {
-              const aTime = a.updatedAt?.toDate?.()?.getTime() ?? 0;
-              const bTime = b.updatedAt?.toDate?.()?.getTime() ?? 0;
-              return bTime - aTime;
-            });
+          const sets = snapshot.docs.map((item) => ({
+            id: item.id,
+            ...(item.data() as Omit<TrackSet, "id">),
+          }));
 
-          setTracks(publicTracks);
+          setTrackSets(sets);
           setLoading(false);
         },
-        (snapshotError) => {
-          console.error(snapshotError);
-          setError(
-            snapshotError.message ||
-              "Unable to load public track designs."
-          );
+        (error) => {
+          console.error("Public track set loading error:", error);
+          setMessage(`Unable to load public track sets: ${error.message}`);
           setLoading(false);
         }
       );
+
+      return () => unsubscribeSets();
     });
 
-    return () => {
-      unsubscribeAuth();
-      if (unsubscribeTracks) unsubscribeTracks();
-    };
+    return () => unsubscribeAuth();
   }, []);
 
-  const filteredTracks = useMemo(() => {
-    const queryText = search.trim().toLowerCase();
-    if (!queryText) return tracks;
+  const visibleTrackSets = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
 
-    return tracks.filter((track) =>
-      track.name.toLowerCase().includes(queryText)
-    );
-  }, [tracks, search]);
+    const filtered = trackSets.filter((trackSet) => {
+      if (!searchText) return true;
+      return (
+        trackSet.name.toLowerCase().includes(searchText) ||
+        (trackSet.description ?? "").toLowerCase().includes(searchText) ||
+        getCreator(trackSet).toLowerCase().includes(searchText)
+      );
+    });
 
-  async function copyTrack(track: TrackDesign) {
-    if (!user || copyingTrackId) return;
+    return filtered.sort((a, b) => {
+      if (sort === "oldest") return getTimestamp(a) - getTimestamp(b);
+      if (sort === "name-asc") return a.name.localeCompare(b.name);
+      if (sort === "name-desc") return b.name.localeCompare(a.name);
+      return getTimestamp(b) - getTimestamp(a);
+    });
+  }, [search, sort, trackSets]);
 
-    setCopyingTrackId(track.id);
-    setCopyMessage("");
+  async function copyTrackSet(trackSet: TrackSet) {
+    if (!user || copyingId) return;
+
+    setCopyingId(trackSet.id);
+    setMessage("");
 
     try {
-      const copiedTrack = await addDoc(collection(db, "trackDesigns"), {
+      await addDoc(collection(db, "trackSets"), {
+        name: `${trackSet.name} (Copy)`,
+        description: trackSet.description ?? "",
         ownerId: user.uid,
-        ownerName: user.displayName || "",
-        ownerEmail: user.email || "",
-        name: `${track.name || "Untitled Track"} (Copy)`,
-        trackLength: Number(track.trackLength) || 12,
-        trackWidth: Number(track.trackWidth) || 8,
-        rostrum: track.rostrum,
-        trackSetId: track.trackSetId,
-        placedPieces: Array.isArray(track.placedPieces)
-          ? track.placedPieces
-          : [],
+        ownerName: user.displayName ?? "",
+        ownerEmail: user.email ?? "",
+        pieces: trackSet.pieces.map((piece) => ({
+          id: crypto.randomUUID(),
+          type: piece.type,
+          length: piece.length,
+        })),
         visibility: "private",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      setCopyMessage(`Copied “${track.name}” to your tracks.`);
-      window.location.href = `/designer?track=${encodeURIComponent(
-        copiedTrack.id
-      )}`;
-    } catch (copyError) {
-      console.error(copyError);
-      setError("Unable to copy this track. Please try again.");
-      setCopyingTrackId(null);
+      setMessage(`Copied "${trackSet.name}" to My Track Sets.`);
+    } catch (error) {
+      console.error(error);
+      setMessage(
+        error instanceof Error
+          ? `Unable to copy the track set: ${error.message}`
+          : "Unable to copy the track set."
+      );
+    } finally {
+      setCopyingId(null);
     }
   }
 
   if (!loading && !user) {
     return (
-      <main className="public-tracks-page">
-        <section className="public-tracks-login">
-          <p className="eyebrow">PUBLIC TRACKS</p>
-          <h1>Browse community track designs</h1>
-          <p>
-            Sign in to view public track layouts and make copies for your own
-            collection.
-          </p>
+      <main className="public-track-sets-page">
+        <section className="public-track-sets-login">
+          <p className="eyebrow">PUBLIC TRACK SETS</p>
+          <h1>Login required</h1>
+          <p>Log in to browse public club track-piece inventories and copy one into your own track sets.</p>
           <div className="hero-actions">
-            <Link href="/login" className="primary-button">
-              Login
-            </Link>
-            <Link href="/register" className="secondary-button">
-              Create account
-            </Link>
+            <Link href="/login" className="primary-button">Log in</Link>
+            <Link href="/" className="secondary-button">Back home</Link>
           </div>
         </section>
       </main>
@@ -298,130 +192,112 @@ export default function PublicTracksPage() {
   }
 
   return (
-    <main className="public-tracks-page">
-      <div className="public-tracks-header">
+    <main className="public-track-sets-page">
+      <section className="public-track-sets-header">
         <div>
-          <p className="eyebrow">PUBLIC TRACKS</p>
-          <h1>Community track designs</h1>
+          <p className="eyebrow">PUBLIC TRACK SETS</p>
+          <h1>Club track-piece inventories</h1>
           <p>
-            Browse layouts other racers have chosen to share. Open any track
-            to inspect it in the designer, or make your own private copy.
+            Browse track sets made public by other users. You can copy any public set into My Track Sets;
+            the copy becomes your own independent private inventory.
           </p>
         </div>
-
-        <Link href="/designer" className="public-tracks-new-button">
-          + New Track
-        </Link>
-      </div>
-
-      {tracks.length > 0 && (
-        <div className="public-tracks-tools">
-          <label className="public-tracks-search">
-            <span>Search public tracks</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by track name"
-            />
-          </label>
-          <span className="public-tracks-count">
-            {filteredTracks.length} of {tracks.length} tracks
-          </span>
+        <div className="public-track-sets-header-actions">
+          <Link href="/track-sets" className="secondary-button">My Track Sets</Link>
         </div>
-      )}
+      </section>
 
-      {copyMessage && (
-        <p className="public-tracks-message">{copyMessage}</p>
-      )}
+      <section className="public-track-sets-tools" aria-label="Public track set filters">
+        <label className="public-track-sets-search">
+          <span>Search</span>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search name, description or creator"
+          />
+        </label>
 
-      {loading && (
-        <section className="public-tracks-empty">
-          <p>Loading public track designs...</p>
+        <label className="public-track-sets-sort">
+          <span>Sort</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name-asc">Name A–Z</option>
+            <option value="name-desc">Name Z–A</option>
+          </select>
+        </label>
+
+        <div className="public-track-sets-count">
+          {visibleTrackSets.length} result{visibleTrackSets.length === 1 ? "" : "s"}
+        </div>
+      </section>
+
+      {message && <p className="public-track-sets-message">{message}</p>}
+
+      {loading ? (
+        <section className="public-track-sets-empty">
+          <h2>Loading public track sets...</h2>
         </section>
-      )}
-
-      {!loading && error && (
-        <section className="public-tracks-empty">
-          <h2>Unable to load public tracks</h2>
-          <p>{error}</p>
-        </section>
-      )}
-
-      {!loading && !error && tracks.length === 0 && (
-        <section className="public-tracks-empty">
-          <h2>No public tracks yet</h2>
+      ) : visibleTrackSets.length === 0 ? (
+        <section className="public-track-sets-empty">
+          <h2>{trackSets.length === 0 ? "No public track sets yet" : "No matching track sets"}</h2>
           <p>
-            When racers publish track designs, they will appear here.
+            {trackSets.length === 0
+              ? "When users publish track sets, they will appear here."
+              : "Try a different search term or sorting option."}
           </p>
         </section>
-      )}
+      ) : (
+        <section className="public-track-sets-grid">
+          {visibleTrackSets.map((trackSet) => {
+            const summary = getPieceSummary(trackSet.pieces ?? []);
 
-      {!loading &&
-        !error &&
-        tracks.length > 0 &&
-        filteredTracks.length === 0 && (
-          <section className="public-tracks-empty">
-            <h2>No matching tracks</h2>
-            <p>Try a different track name.</p>
-          </section>
-        )}
-
-      {!loading && !error && filteredTracks.length > 0 && (
-        <div className="public-tracks-grid">
-          {filteredTracks.map((track) => (
-            <article className="public-track-card" key={track.id}>
-              <TrackPreview track={track} />
-
-              <div className="public-track-card-header">
-                <div>
-                  <span className="public-track-badge">PUBLIC</span>
-                  <h2>{track.name || "Untitled Track"}</h2>
-                  <p>Updated {formatDate(track.updatedAt ?? track.createdAt)}</p>
-                  <p className="public-track-owner">Created by <strong>{track.ownerName || track.ownerEmail || (track.ownerId === user?.uid ? user?.displayName || user?.email : "Track owner")}</strong></p>
+            return (
+              <article className="public-track-set-card" key={trackSet.id}>
+                <div className="public-track-set-card-header">
+                  <div>
+                    <h2>{trackSet.name}</h2>
+                    <p className="public-track-set-owner">Created by {getCreator(trackSet)}</p>
+                  </div>
+                  <span className="public-track-set-badge">PUBLIC</span>
                 </div>
-                <span className="saved-track-piece-count">
-                  {track.placedPieces?.length ?? 0} pieces
-                </span>
-              </div>
 
-              <div className="public-track-details">
-                <div>
-                  <span>Track size</span>
-                  <strong>
-                    {track.trackLength}m × {track.trackWidth}m
-                  </strong>
-                </div>
-                <div>
-                  <span>Rostrum</span>
-                  <strong>
-                    {track.rostrum
-                      ? track.rostrum.charAt(0).toUpperCase() +
-                        track.rostrum.slice(1)
-                      : "Not set"}
-                  </strong>
-                </div>
-              </div>
+                {trackSet.description && (
+                  <p className="public-track-set-description">{trackSet.description}</p>
+                )}
 
-              <div className="public-track-card-footer">
-                <Link
-                  href={`/designer?track=${encodeURIComponent(track.id)}`}
-                  className="public-track-view-button"
-                >
-                  View track
-                </Link>
-                <button
-                  type="button"
-                  className="public-track-copy-button"
-                  onClick={() => copyTrack(track)}
-                  disabled={copyingTrackId !== null}
-                >
-                  {copyingTrackId === track.id ? "Copying..." : "Make a Copy"}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="public-track-set-summary">
+                  <strong>{trackSet.pieces?.length ?? 0} pieces</strong>
+                  <span>Inventory</span>
+                </div>
+
+                <div className="public-track-set-pieces">
+                  {summary.map((item) => (
+                    <div className="public-track-set-piece-row" key={`${item.type}:${item.length}`}>
+                      <span className={`piece-symbol ${item.type}`}>
+                        {item.type === "straight" ? "━" : "━◯"}
+                      </span>
+                      <span>{item.type === "straight" ? "Straight" : "Oval end"}</span>
+                      <strong>{formatLength(item.length)}</strong>
+                      <span>× {item.quantity}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="public-track-set-card-footer">
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => copyTrackSet(trackSet)}
+                    disabled={copyingId !== null}
+                  >
+                    {copyingId === trackSet.id ? "Copying..." : "Make a Copy"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
       )}
     </main>
   );
