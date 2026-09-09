@@ -2249,23 +2249,30 @@ function clearSelection() {
     event.preventDefault();
 
     const multiSelect = event.ctrlKey || event.metaKey;
+    let nextSelection = new Set(selectedPieceIds);
 
     if (multiSelect) {
-      setSelectedPieceIds((current) => {
-        const next = new Set(current);
-
-        if (next.has(instanceId)) {
-          next.delete(instanceId);
-        } else {
-          next.add(instanceId);
-        }
-
-        return next;
-      });
+      if (nextSelection.has(instanceId)) {
+        nextSelection.delete(instanceId);
+      } else {
+        nextSelection.add(instanceId);
+      }
     } else {
-      setSelectedPieceIds(new Set([instanceId]));
+      nextSelection = new Set([instanceId]);
     }
 
+    // If Ctrl/Cmd-click removed the piece from the selection, do not start
+    // a drag for that piece.
+    if (!nextSelection.has(instanceId)) {
+      setSelectedPieceIds(nextSelection);
+      setSelectedPieceId(
+        Array.from(nextSelection)[0] ?? null
+      );
+      setMovingId(null);
+      return;
+    }
+
+    setSelectedPieceIds(nextSelection);
     setSelectedPieceId(instanceId);
     setMovingId(instanceId);
   }
@@ -2527,25 +2534,54 @@ if (movingId) {
 
       if (!movingPiece) return current;
 
-      const candidate: PlacedPiece = {
-        ...movingPiece,
-        ...point,
-      };
+      const deltaX = point.x - movingPiece.x;
+      const deltaY = point.y - movingPiece.y;
+      const movingIds =
+        selectedPieceIds.size > 0
+          ? selectedPieceIds
+          : new Set([movingId]);
 
-      const otherPieces = current.filter(
-        (piece) => piece.instanceId !== movingId
+      // Keep the selected pieces together. The dragged piece remains the
+      // anchor, so every other selected piece gets exactly the same delta.
+      const movedCandidates = current.map((piece) => {
+        if (!movingIds.has(piece.instanceId)) {
+          return piece;
+        }
+
+        return {
+          ...piece,
+          x: Math.min(100, Math.max(0, piece.x + deltaX)),
+          y: Math.min(100, Math.max(0, piece.y + deltaY)),
+        };
+      });
+
+      // Apply the existing snapping logic only to the piece under the
+      // pointer. The rest of the selection follows it without changing
+      // their relative positions.
+      const movedAnchor = movedCandidates.find(
+        (piece) => piece.instanceId === movingId
+      );
+
+      if (!movedAnchor) return current;
+
+      const otherPieces = movedCandidates.filter(
+        (piece) => !movingIds.has(piece.instanceId)
       );
 
       const snappedPosition = snapPiecePosition(
-        candidate,
+        movedAnchor,
         otherPieces
       );
 
-      return current.map((piece) =>
-        piece.instanceId === movingId
+      const snappedDeltaX = snappedPosition.x - movedAnchor.x;
+      const snappedDeltaY = snappedPosition.y - movedAnchor.y;
+
+      return movedCandidates.map((piece) =>
+        movingIds.has(piece.instanceId)
           ? {
               ...piece,
-              ...snappedPosition,
+              x: Math.min(100, Math.max(0, piece.x + snappedDeltaX)),
+              y: Math.min(100, Math.max(0, piece.y + snappedDeltaY)),
             }
           : piece
       );
@@ -2603,6 +2639,7 @@ setSnapIndicator(null);
 }, [
   draggingPiece,
   movingId,
+  selectedPieceIds,
   placedPieces,
   measureMode,
   measurementStart,
