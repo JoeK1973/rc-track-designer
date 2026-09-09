@@ -1526,3 +1526,606 @@
   }
 }
 
+/* Track Set Manager tidy layout — scoped to .track-set-manager-v2 */
+.track-set-manager-v2 {
+  --ts-border: #d8e0e8;
+  --ts-muted: #5f7891;
+  --ts-text: #132131;
+  --ts-soft: #f4f7fa;
+  --ts-red: #ef493c;
+  --ts-blue: #1769e0;
+  --ts-green: #15945b;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+
+.track-set-manager-v2 .track-set-editor,
+.track-set-manager-v2 .saved-track-sets {
+  background: #fff;
+  border: 1px solid var(--ts-border);
+  border-radius: 18px;
+  padding: 30px;
+  box-shadow: 0 2px 8px rgba(20, 36, 52, 0.04);
+}
+
+.track-set-manager-v2 .saved-track-sets.public-track-sets {
+  grid-column: 1 / -1;
+}
+
+.track-set-manager-v2 .eyebrow {
+  margin: 0 0 8px;
+  color: var(--ts-red);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.track-set-manager-v2 h2 {
+  margin: 0;
+  color: var(--ts-text);
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+}
+
+.track-set-manager-v2 .section-intro {
+  margin: 10px 0 0;
+  color: var(--ts-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.track-set-manager-v2 .track-set-form {
+  display: grid;
+  gap: 22px;
+  margin-top: 28px;
+}
+
+.track-set-manager-v2 .track-set-form > label,
+.track-set-manager-v2 .piece-entry > label {
+  display: grid;
+  gap: 8px;
+  color: var(--ts-text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.track-set-manager-v2 input,
+.track-set-manager-v2 textarea,
+.track-set-manager-v2 select {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #cbd6e0;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ts-text);
+  font: inherit;
+}
+
+.track-set-manager-v2 input,
+.track-set-manager-v2 select {
+  min-height: 48px;
+  padding: 0 14px;
+}
+
+.track-set-manager-v2 textarea {
+  min-height: 86px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.track-set-manager-v2 input:focus,
+.track-set-manager-v2 textarea:focus,
+.track-set-manager-v2 select:focus {
+  outline: 2px solid rgba(23, 105, 224, 0.16);
+  border-color: var(--ts-blue);
+}
+
+.track-set-manager-v2 .track-set-visibility-picker {
+  margin: 0;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--ts-border);
+  border-radius: 10px;
+  background: var(--ts-soft);
+}
+
+.track-set-manager-v2 .track-set-visibility-picker legend {
+  padding: 0 6px;
+  color: var(--ts-text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.track-set-manager-v2 .track-set-visibility-options {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.track-set-manager-v2 .track-set-visibility-options button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid #d2dce6;
+  border-radius: 9px;
+  background: #fff;
+  color: #526a81;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .track-set-visibility-options button.active {
+  border-color: var(--ts-blue);
+  background: #edf5ff;
+  color: var(--ts-blue);
+  box-shadow: inset 0 0 0 1px var(--ts-blue);
+}
+
+.track-set-manager-v2 .track-set-visibility-help {
+  color: var(--ts-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.track-set-manager-v2 .piece-entry-heading {
+  padding-top: 2px;
+}
+
+.track-set-manager-v2 .piece-entry-heading h3 {
+  margin: 0;
+  color: var(--ts-text);
+  font-size: 20px;
+}
+
+.track-set-manager-v2 .piece-entry {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) minmax(125px, 0.9fr) minmax(105px, 0.7fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.track-set-manager-v2 .track-set-field-help {
+  margin-top: 5px;
+  color: var(--ts-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.track-set-manager-v2 .add-piece-button {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.track-set-manager-v2 .piece-list {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ts-border);
+}
+
+.track-set-manager-v2 .piece-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 12px;
+  border: 1px solid #e0e6ec;
+  border-radius: 10px;
+  background: #f7f9fb;
+}
+
+.track-set-manager-v2 .piece-row-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ts-text);
+  font-weight: 700;
+}
+
+.track-set-manager-v2 .piece-row > strong {
+  min-width: 68px;
+  text-align: right;
+  color: var(--ts-text);
+}
+
+.track-set-manager-v2 .piece-quantity-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ts-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.track-set-manager-v2 .piece-quantity-control input {
+  width: 66px;
+  min-height: 36px;
+  padding: 0 9px;
+}
+
+.track-set-manager-v2 .piece-row > button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ts-red);
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .inventory-symbol {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 18px;
+}
+
+.track-set-manager-v2 .inventory-symbol-straight::before,
+.track-set-manager-v2 .inventory-symbol-oval::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 36px;
+  height: 2px;
+  background: #14202c;
+}
+
+.track-set-manager-v2 .inventory-symbol-oval::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 1px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #14202c;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.track-set-manager-v2 .inventory-symbol-marker {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #14202c;
+}
+
+.track-set-manager-v2 .inventory-symbol-yellow-marker { background: #ffd21a; }
+.track-set-manager-v2 .inventory-symbol-red-marker { background: #ef3e35; }
+
+.track-set-manager-v2 .track-set-message {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #fff4f2;
+  color: #a9362d;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.track-set-manager-v2 .track-set-form-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.track-set-manager-v2 .primary-button,
+.track-set-manager-v2 .secondary-button {
+  min-height: 46px;
+  border-radius: 9px;
+  padding: 0 20px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .primary-button {
+  border: 1px solid var(--ts-red);
+  background: var(--ts-red);
+  color: #fff;
+}
+
+.track-set-manager-v2 .primary-button:disabled,
+.track-set-manager-v2 .secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.track-set-manager-v2 .secondary-button {
+  border: 1px solid #cbd6e0;
+  background: #fff;
+  color: var(--ts-text);
+}
+
+.track-set-manager-v2 .saved-track-sets-heading {
+  display: flex;
+  gap: 20px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.track-set-manager-v2 .track-set-search {
+  position: relative;
+  width: min(300px, 100%);
+}
+
+.track-set-manager-v2 .track-set-search > span {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-52%);
+  color: #71869a;
+  font-size: 24px;
+  pointer-events: none;
+}
+
+.track-set-manager-v2 .track-set-search input {
+  padding-left: 38px;
+}
+
+.track-set-manager-v2 .track-set-cards {
+  display: grid;
+  gap: 18px;
+}
+
+.track-set-manager-v2 .track-set-card {
+  overflow: hidden;
+  border: 1px solid var(--ts-border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.track-set-manager-v2 .track-set-card-heading {
+  padding: 17px 18px 14px;
+  background: #fff;
+}
+
+.track-set-manager-v2 .track-set-card-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.track-set-manager-v2 .track-set-card h3 {
+  margin: 0;
+  color: var(--ts-text);
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.track-set-manager-v2 .track-set-card-heading > p {
+  margin: 6px 0 0;
+  color: var(--ts-muted);
+  font-size: 14px;
+}
+
+.track-set-manager-v2 .track-set-visibility-badge {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f0f3f6;
+  color: #62778b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.track-set-manager-v2 .track-set-visibility-badge.public {
+  background: #dcf8e9;
+  color: #168452;
+}
+
+.track-set-manager-v2 .track-set-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.track-set-manager-v2 .track-set-card-actions button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #d0d9e2;
+  border-radius: 7px;
+  background: #fff;
+  color: #263b50;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .track-set-card-actions button:hover,
+.track-set-manager-v2 .track-set-visibility-options button:hover {
+  border-color: #aab9c7;
+}
+
+.track-set-manager-v2 .track-set-card-actions .danger-action {
+  border-color: #f1b7b2;
+  color: var(--ts-red);
+}
+
+.track-set-manager-v2 .inventory-table {
+  overflow: hidden;
+  margin: 0 18px 18px;
+  border: 1px solid #dfe6ed;
+  border-radius: 9px;
+}
+
+.track-set-manager-v2 .inventory-table-header,
+.track-set-manager-v2 .inventory-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 110px;
+  align-items: center;
+}
+
+.track-set-manager-v2 .inventory-table-header {
+  min-height: 39px;
+  padding: 0 14px;
+  background: #f3f6f9;
+  color: #5b7085;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.track-set-manager-v2 .inventory-table-header span:nth-child(2),
+.track-set-manager-v2 .inventory-table-header span:nth-child(3),
+.track-set-manager-v2 .inventory-piece-length,
+.track-set-manager-v2 .inventory-piece-qty {
+  text-align: right;
+}
+
+.track-set-manager-v2 .inventory-table-row {
+  min-height: 39px;
+  padding: 0 14px;
+  border-top: 1px solid #e4e9ee;
+  color: var(--ts-text);
+  font-size: 14px;
+}
+
+.track-set-manager-v2 .inventory-piece-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.track-set-manager-v2 .inventory-piece-length {
+  color: #526a81;
+}
+
+.track-set-manager-v2 .inventory-piece-qty {
+  color: #526a81;
+  font-weight: 650;
+}
+
+.track-set-manager-v2 .inventory-table-group-title {
+  padding: 7px 14px;
+  border-top: 1px solid #dfe6ed;
+  background: #edf1f4;
+  color: var(--ts-text);
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.track-set-manager-v2 .inventory-table-group:first-of-type .inventory-table-group-title {
+  border-top: 0;
+}
+
+.track-set-manager-v2 .empty-track-sets {
+  padding: 24px;
+  border: 1px dashed #cbd6e0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.track-set-manager-v2 .empty-track-sets p {
+  margin: 0;
+  color: var(--ts-text);
+  font-weight: 800;
+}
+
+.track-set-manager-v2 .empty-track-sets span {
+  display: block;
+  margin-top: 5px;
+  color: var(--ts-muted);
+}
+
+@media (max-width: 1050px) {
+  .track-set-manager-v2 {
+    grid-template-columns: 1fr;
+  }
+
+  .track-set-manager-v2 .saved-track-sets.public-track-sets {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .track-set-manager-v2 .track-set-editor,
+  .track-set-manager-v2 .saved-track-sets {
+    padding: 20px;
+  }
+
+  .track-set-manager-v2 .piece-entry {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .track-set-manager-v2 .piece-entry > label:first-child,
+  .track-set-manager-v2 .add-piece-button {
+    grid-column: 1 / -1;
+  }
+
+  .track-set-manager-v2 .track-set-visibility-options {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .track-set-manager-v2 .track-set-visibility-help {
+    grid-column: 1 / -1;
+  }
+
+  .track-set-manager-v2 .saved-track-sets-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .track-set-manager-v2 .track-set-search {
+    width: 100%;
+  }
+
+  .track-set-manager-v2 .inventory-table-header,
+  .track-set-manager-v2 .inventory-table-row {
+    grid-template-columns: minmax(0, 1fr) 92px 78px;
+  }
+
+  .track-set-manager-v2 .piece-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .track-set-manager-v2 .piece-row > strong,
+  .track-set-manager-v2 .piece-quantity-control,
+  .track-set-manager-v2 .piece-row > button {
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 500px) {
+  .track-set-manager-v2 .piece-entry {
+    grid-template-columns: 1fr;
+  }
+
+  .track-set-manager-v2 .piece-entry > label:first-child,
+  .track-set-manager-v2 .add-piece-button {
+    grid-column: auto;
+  }
+
+  .track-set-manager-v2 .track-set-visibility-options {
+    grid-template-columns: 1fr;
+  }
+
+  .track-set-manager-v2 .track-set-visibility-help {
+    grid-column: auto;
+  }
+
+  .track-set-manager-v2 .inventory-table {
+    margin-inline: 10px;
+  }
+
+  .track-set-manager-v2 .inventory-table-header,
+  .track-set-manager-v2 .inventory-table-row {
+    grid-template-columns: minmax(0, 1fr) 72px 68px;
+    padding-inline: 10px;
+  }
+}
+
+
