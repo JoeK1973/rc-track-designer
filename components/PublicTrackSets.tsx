@@ -18,7 +18,7 @@ import { formatLength } from "@/lib/formatLength";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
 };
 
@@ -275,10 +275,28 @@ export default function PublicTrackSets() {
                   {summary.map((item) => (
                     <div className="public-track-set-piece-row" key={`${item.type}:${item.length}`}>
                       <span className={`piece-symbol ${item.type}`}>
-                        {item.type === "straight" ? "━" : "━◯"}
+                        {item.type === "straight"
+                          ? "━"
+                          : item.type === "oval"
+                            ? "━◯"
+                            : item.type === "yellow-marker"
+                              ? "Y"
+                              : "R"}
                       </span>
-                      <span>{item.type === "straight" ? "Straight" : "Oval end"}</span>
-                      <strong>{formatLength(item.length)}</strong>
+                      <span>
+                        {item.type === "straight"
+                          ? "Straight"
+                          : item.type === "oval"
+                            ? "Oval end"
+                            : item.type === "yellow-marker"
+                              ? "Yellow marker"
+                              : "Red marker"}
+                      </span>
+                      <strong>
+                        {item.type === "yellow-marker" || item.type === "red-marker"
+                          ? "—"
+                          : formatLength(item.length)}
+                      </strong>
                       <span>× {item.quantity}</span>
                     </div>
                   ))}
