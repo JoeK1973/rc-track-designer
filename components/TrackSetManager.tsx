@@ -21,6 +21,7 @@ type TrackPiece = {
   id: string;
   type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
+  quantity?: number;
 };
 
 type TrackVisibility = "private" | "public";
@@ -35,6 +36,60 @@ type TrackSet = {
   createdAt?: { seconds?: number } | null;
 };
 
+function inventoryPieceKey(piece: Pick<TrackPiece, "type" | "length">) {
+  if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+    return piece.type;
+  }
+
+  return `${piece.type}-${Math.round(Number(piece.length) * 1000) / 1000}`;
+}
+
+function groupInventoryPieces(source: TrackPiece[]): TrackPiece[] {
+  const grouped = new Map<string, TrackPiece>();
+
+  for (const piece of source) {
+    const key = inventoryPieceKey(piece);
+    const existing = grouped.get(key);
+    const quantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
+
+    if (!existing) {
+      grouped.set(key, {
+        id: piece.id || crypto.randomUUID(),
+        type: piece.type,
+        length: Number(piece.length) || 0,
+        quantity: Number.isFinite(quantity) && quantity >= 0 ? Math.floor(quantity) : 1,
+      });
+      continue;
+    }
+
+    const existingQuantity = Number(existing.quantity ?? 1);
+    const safeQuantity = Number.isFinite(quantity) && quantity >= 0 ? Math.floor(quantity) : 1;
+
+    if (existingQuantity === 0 || safeQuantity === 0) {
+      existing.quantity = 0;
+    } else {
+      existing.quantity = existingQuantity + safeQuantity;
+    }
+  }
+
+  return Array.from(grouped.values());
+}
+
+function inventoryItemCount(source: TrackPiece[]) {
+  let total = 0;
+  for (const piece of source) {
+    const quantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
+    if (quantity === 0) return "Unlimited";
+    total += Number.isFinite(quantity) && quantity >= 0 ? quantity : 1;
+  }
+  return String(total);
+}
+
+function formatInventoryQuantity(quantity?: number) {
+  const value = quantity === undefined ? 1 : Number(quantity);
+  return value === 0 ? "Unlimited" : String(value);
+}
+
 export default function TrackSetManager() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
@@ -44,6 +99,7 @@ export default function TrackSetManager() {
   const [editingTrackSetId, setEditingTrackSetId] = useState<string | null>(null);
   const [pieceType, setPieceType] = useState<"straight" | "oval" | "yellow-marker" | "red-marker">("straight");
   const [length, setLength] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [pieces, setPieces] = useState<TrackPiece[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -144,25 +200,71 @@ export default function TrackSetManager() {
   function addPiece() {
     const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
     const value = normaliseLength(length);
+    const parsedQuantity = Number(quantity);
 
     if (!isMarker && (!value || value <= 0)) {
       setMessage("Enter a valid track length greater than zero.");
       return;
     }
 
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 0) {
+      setMessage("Enter a whole-number quantity of 0 or more. Use 0 for unlimited.");
+      return;
+    }
+
     const pieceLength = value ?? 0;
 
-    setPieces((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        type: pieceType,
-        length: pieceLength,
-      },
-    ]);
+    setPieces((current) => {
+      const existingIndex = current.findIndex(
+        (piece) =>
+          inventoryPieceKey(piece) ===
+          inventoryPieceKey({
+            id: "",
+            type: pieceType,
+            length: pieceLength,
+          })
+      );
+
+      if (existingIndex === -1) {
+        return [
+          ...current,
+          {
+            id: crypto.randomUUID(),
+            type: pieceType,
+            length: pieceLength,
+            quantity: parsedQuantity,
+          },
+        ];
+      }
+
+      const next = current.map((piece) => ({ ...piece }));
+      const existing = next[existingIndex];
+      const existingQuantity = existing.quantity === undefined ? 1 : Number(existing.quantity);
+
+      existing.quantity =
+        existingQuantity === 0 || parsedQuantity === 0
+          ? 0
+          : existingQuantity + parsedQuantity;
+
+      return next;
+    });
 
     setLength("");
+    setQuantity("1");
     setMessage("");
+  }
+
+  function updatePieceQuantity(id: string, value: string) {
+    if (!/^\\d*$/.test(value)) return;
+
+    const parsed = value === "" ? 0 : Number(value);
+    if (!Number.isInteger(parsed) || parsed < 0) return;
+
+    setPieces((current) =>
+      current.map((piece) =>
+        piece.id === id ? { ...piece, quantity: parsed } : piece
+      )
+    );
   }
 
   function removePiece(id: string) {
@@ -176,6 +278,7 @@ export default function TrackSetManager() {
     setPieces([]);
     setPieceType("straight");
     setLength("");
+    setQuantity("1");
     setVisibility("private");
     setMessage("");
   }
@@ -184,9 +287,10 @@ export default function TrackSetManager() {
     setEditingTrackSetId(trackSet.id);
     setName(trackSet.name);
     setDescription(trackSet.description ?? "");
-    setPieces(trackSet.pieces.map((piece) => ({ ...piece })));
+    setPieces(groupInventoryPieces(trackSet.pieces));
     setPieceType("straight");
     setLength("");
+    setQuantity("1");
     setVisibility(trackSet.visibility ?? "private");
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -218,7 +322,12 @@ export default function TrackSetManager() {
         name: name.trim(),
         description: description.trim(),
         ownerId: user.uid,
-        pieces: pieces.map(({ id, type, length }) => ({ id, type, length })),
+        pieces: groupInventoryPieces(pieces).map(({ id, type, length, quantity }) => ({
+          id,
+          type,
+          length,
+          quantity: quantity === undefined ? 1 : quantity,
+        })),
         visibility,
       };
 
@@ -304,6 +413,7 @@ export default function TrackSetManager() {
           id: crypto.randomUUID(),
           type: piece.type,
           length: piece.length,
+          quantity: piece.quantity === undefined ? 1 : piece.quantity,
         })),
         visibility: "private",
         createdAt: serverTimestamp(),
@@ -419,8 +529,22 @@ export default function TrackSetManager() {
               />
             </label>
 
+            <label>
+              Quantity
+              <input
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+                placeholder="e.g. 4"
+                inputMode="numeric"
+                min="0"
+                step="1"
+                type="number"
+              />
+              <span className="track-set-field-help">0 = unlimited</span>
+            </label>
+
             <button type="button" className="secondary-button add-piece-button" onClick={addPiece}>
-              Add piece
+              Add / update
             </button>
           </div>
 
@@ -451,6 +575,17 @@ export default function TrackSetManager() {
                       ? "—"
                       : formatLength(piece.length)}
                   </strong>
+                  <label className="piece-quantity-control">
+                    <span>Qty</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={piece.quantity === undefined ? 1 : piece.quantity}
+                      onChange={(event) => updatePieceQuantity(piece.id, event.target.value)}
+                      aria-label={`Quantity for ${piece.type} ${piece.length}`}
+                    />
+                  </label>
                   <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">×</button>
                 </div>
               ))}
@@ -496,7 +631,7 @@ export default function TrackSetManager() {
                 <div className="track-set-card-heading">
                   <div>
                     <h3>{trackSet.name}</h3>
-                    <p>{trackSet.pieces.length} piece{trackSet.pieces.length === 1 ? "" : "s"}</p>
+                    <p>{inventoryItemCount(trackSet.pieces)} inventory piece{inventoryItemCount(trackSet.pieces) === "1" ? "" : "s"}</p>
                     {trackSet.description && <p>{trackSet.description}</p>}
                   </div>
                   <div className="track-set-card-actions">
@@ -549,6 +684,9 @@ export default function TrackSetManager() {
                           ? "—"
                           : formatLength(piece.length)}
                       </strong>
+                      <em className="saved-piece-quantity">
+                        Qty: {formatInventoryQuantity(piece.quantity)}
+                      </em>
                     </div>
                   ))}
                 </div>
@@ -577,7 +715,7 @@ export default function TrackSetManager() {
                 <div className="track-set-card-heading">
                   <div>
                     <h3>{trackSet.name}</h3>
-                    <p>{trackSet.pieces.length} piece{trackSet.pieces.length === 1 ? "" : "s"}</p>
+                    <p>{inventoryItemCount(trackSet.pieces)} inventory piece{inventoryItemCount(trackSet.pieces) === "1" ? "" : "s"}</p>
                   </div>
                   <div className="track-set-card-actions">
                     <span className="track-set-visibility-badge public">Public</span>
@@ -616,6 +754,9 @@ export default function TrackSetManager() {
                           ? "—"
                           : formatLength(piece.length)}
                       </strong>
+                      <em className="saved-piece-quantity">
+                        Qty: {formatInventoryQuantity(piece.quantity)}
+                      </em>
                     </div>
                   ))}
                 </div>
