@@ -2216,7 +2216,7 @@ function selectPiece(
   event.stopPropagation();
   event.preventDefault();
 
-  const multiSelect = event.ctrlKey || event.metaKey;
+  const multiSelect = event.ctrlKey || event.metaKey || event.shiftKey;
 
   if (multiSelect) {
     setSelectedPieceIds((current) => {
@@ -2249,26 +2249,32 @@ function clearSelection() {
     event.stopPropagation();
     event.preventDefault();
 
-    const multiSelect = event.ctrlKey || event.metaKey;
-    let nextSelection = new Set(selectedPieceIds);
+    const multiSelect = event.ctrlKey || event.metaKey || event.shiftKey;
 
+    // CTRL/SHIFT clicking is selection only. It must never begin a drag.
     if (multiSelect) {
-      if (nextSelection.has(instanceId)) {
-        nextSelection.delete(instanceId);
-      } else {
-        nextSelection.add(instanceId);
-      }
-    } else {
-      nextSelection = new Set([instanceId]);
-    }
+      setSelectedPieceIds((current) => {
+        const next = new Set(current);
 
-    if (!nextSelection.has(instanceId)) {
-      setSelectedPieceIds(nextSelection);
-      setSelectedPieceId(Array.from(nextSelection)[0] ?? null);
+        if (next.has(instanceId)) {
+          next.delete(instanceId);
+        } else {
+          next.add(instanceId);
+        }
+
+        return next;
+      });
+      setSelectedPieceId(instanceId);
       movingIdsRef.current = new Set();
       setMovingId(null);
       return;
     }
+
+    // Clicking an already-selected piece without CTRL/SHIFT starts moving
+    // the whole current selection, just like a Windows multi-selection.
+    const nextSelection = selectedPieceIds.has(instanceId)
+      ? new Set(selectedPieceIds)
+      : new Set([instanceId]);
 
     setSelectedPieceIds(nextSelection);
     setSelectedPieceId(instanceId);
