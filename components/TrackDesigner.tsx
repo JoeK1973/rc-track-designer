@@ -3396,7 +3396,7 @@ className={`placed-piece ${piece.type} ${
     return;
   }
 
-  selectPiece(event, piece.instanceId);
+  startMoving(event, piece.instanceId);
 }}
         
       >
