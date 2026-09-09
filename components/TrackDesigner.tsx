@@ -2288,13 +2288,25 @@ function clearSelection() {
 }
 
 function rotateSelected(direction: -1 | 1) {
-  if (readOnly || !selectedPieceId) return;
+  if (readOnly || selectedPieceIds.size === 0) return;
+
+  const selectedPieces = placedPieces.filter((piece) =>
+    selectedPieceIds.has(piece.instanceId)
+  );
+
+  if (selectedPieces.length === 0) return;
 
   recordHistory();
 
-  setPlacedPieces((current) =>
+  // A multi-selection behaves as one object: rotate every selected piece
+  // around the centre of the selection while preserving each piece's
+  // position relative to the rest of the group.
+  if (selectedPieces.length === 1) {
+    const selectedId = selectedPieces[0].instanceId;
+
+    setPlacedPieces((current) =>
       current.map((piece) =>
-        piece.instanceId === selectedPieceId
+        piece.instanceId === selectedId
           ? {
               ...piece,
               rotation: normaliseRotation(piece.rotation + direction * 45),
@@ -2302,7 +2314,36 @@ function rotateSelected(direction: -1 | 1) {
           : piece
       )
     );
+    return;
   }
+
+  const centreX =
+    selectedPieces.reduce((sum, piece) => sum + piece.x, 0) /
+    selectedPieces.length;
+  const centreY =
+    selectedPieces.reduce((sum, piece) => sum + piece.y, 0) /
+    selectedPieces.length;
+
+  const angle = (direction * 45 * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
+  setPlacedPieces((current) =>
+    current.map((piece) => {
+      if (!selectedPieceIds.has(piece.instanceId)) return piece;
+
+      const offsetX = piece.x - centreX;
+      const offsetY = piece.y - centreY;
+
+      return {
+        ...piece,
+        x: centreX + offsetX * cos - offsetY * sin,
+        y: centreY + offsetX * sin + offsetY * cos,
+        rotation: normaliseRotation(piece.rotation + direction * 45),
+      };
+    })
+  );
+}
 
 function changeSelectedLength(direction: -1 | 1) {
   if (
