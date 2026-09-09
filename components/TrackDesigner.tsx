@@ -31,29 +31,6 @@ type Piece = {
   length: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
-
-function normaliseTrackSet(id: string, data: Record<string, any>): TrackSet {
-  const rawPieces = Array.isArray(data.pieces) ? data.pieces : [];
-
-  return {
-    id,
-    name: typeof data.name === "string" ? data.name : "Unnamed track set",
-    ownerId: typeof data.ownerId === "string" ? data.ownerId : "",
-    pieces: rawPieces
-      .map((piece: any) => ({
-        id: typeof piece?.id === "string" ? piece.id : crypto.randomUUID(),
-        type: piece?.type,
-        length: Number(piece?.length) || 0,
-      }))
-      .filter(
-        (piece: Piece) =>
-          piece.type === "straight" ||
-          piece.type === "oval" ||
-          piece.type === "yellow-marker" ||
-          piece.type === "red-marker"
-      ),
-  };
-}
 type TrackVisibility = "private" | "public";
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
@@ -481,7 +458,8 @@ export default function TrackDesigner() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
   const [selectedSetId, setSelectedSetId] = useState("");
-  const [resolvedTrackSet, setResolvedTrackSet] = useState<TrackSet | null>(null);
+  const [savedTrackSetId, setSavedTrackSetId] = useState("");
+  const [trackSetFallbackNotice, setTrackSetFallbackNotice] = useState("");
   const [trackLength, setTrackLength] = useState(12);
   const [trackWidth, setTrackWidth] = useState(8);
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
@@ -550,9 +528,10 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
       unsubscribeSets = onSnapshot(
         q,
         (snapshot) => {
-          const sets = snapshot.docs.map((item) =>
-            normaliseTrackSet(item.id, item.data())
-          );
+          const sets = snapshot.docs.map((item) => ({
+            id: item.id,
+            ...(item.data() as Omit<TrackSet, "id">),
+          }));
 
           setTrackSets(sets);
 
@@ -578,6 +557,35 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
     };
   }, []);
 
+  useEffect(() => {
+    if (!user || trackSets.length === 0) {
+      if (trackSets.length === 0) {
+        setSelectedSetId("");
+      }
+      return;
+    }
+
+    if (selectedSetId && trackSets.some((set) => set.id === selectedSetId)) {
+      return;
+    }
+
+    if (savedTrackSetId && trackSets.some((set) => set.id === savedTrackSetId)) {
+      setSelectedSetId(savedTrackSetId);
+      setTrackSetFallbackNotice("");
+      return;
+    }
+
+    setSelectedSetId(trackSets[0].id);
+
+    if (savedTrackSetId) {
+      setTrackSetFallbackNotice(
+        "This design was saved with a different track set. Your first available track set has been selected."
+      );
+    } else {
+      setTrackSetFallbackNotice("");
+    }
+  }, [user, trackSets, selectedSetId, savedTrackSetId]);
+
 useEffect(() => {
   if (!user) {
     return;
@@ -592,6 +600,8 @@ useEffect(() => {
     setTrackLoadError("");
     setReadOnly(false);
     setTrackVisibility("private");
+    setSavedTrackSetId("");
+    setTrackSetFallbackNotice("");
     return;
   }
 
@@ -642,45 +652,7 @@ useEffect(() => {
         setRostrum(data.rostrum);
       }
 
-      const referencedTrackSetId =
-        typeof data.trackSetId === "string" ? data.trackSetId : "";
-
-      setResolvedTrackSet(null);
-
-      if (referencedTrackSetId) {
-        setSelectedSetId(referencedTrackSetId);
-
-        try {
-          const trackSetSnapshot = await getDoc(
-            doc(db, "trackSets", referencedTrackSetId)
-          );
-
-          if (trackSetSnapshot.exists()) {
-            const referencedTrackSet = normaliseTrackSet(
-              trackSetSnapshot.id,
-              trackSetSnapshot.data()
-            );
-
-            setResolvedTrackSet(referencedTrackSet);
-
-            setTrackSets((current) => {
-              const exists = current.some(
-                (set) => set.id === referencedTrackSet.id
-              );
-
-              return exists
-                ? current.map((set) =>
-                    set.id === referencedTrackSet.id
-                      ? referencedTrackSet
-                      : set
-                  )
-                : [...current, referencedTrackSet];
-            });
-          }
-        } catch (trackSetError) {
-          console.error("Unable to load the track set for this track:", trackSetError);
-        }
-      }
+      setSavedTrackSetId(data.trackSetId ?? "");
 
       setPlacedPieces(
         Array.isArray(data.placedPieces)
@@ -712,56 +684,61 @@ useEffect(() => {
   };
 }, [user]);
 
-  useEffect(() => {
-    if (!user || !selectedSetId) return;
-
-    const localSet = trackSets.find((set) => set.id === selectedSetId);
-
-    if (localSet && localSet.pieces.length > 0) {
-      return;
-    }
-
-    let cancelled = false;
-
-    async function loadSelectedTrackSet() {
-      try {
-        const snapshot = await getDoc(doc(db, "trackSets", selectedSetId));
-        if (!snapshot.exists() || cancelled) return;
-
-        const trackSet = normaliseTrackSet(snapshot.id, snapshot.data());
-
-        setResolvedTrackSet(trackSet);
-        setTrackSets((current) => {
-          const existing = current.some((set) => set.id === trackSet.id);
-          return existing
-            ? current.map((set) => (set.id === trackSet.id ? trackSet : set))
-            : [...current, trackSet];
-        });
-      } catch (loadError) {
-        console.error("Unable to load the selected track set:", loadError);
-      }
-    }
-
-    loadSelectedTrackSet();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, selectedSetId, trackSets]);
-
-  const selectedSet = useMemo(() => {
-    const localSet = trackSets.find((set) => set.id === selectedSetId);
-
-    if (localSet) return localSet;
-    if (resolvedTrackSet?.id === selectedSetId) return resolvedTrackSet;
-
-    return null;
-  }, [trackSets, selectedSetId, resolvedTrackSet]);
-
-  const availablePieces = useMemo(
-    () => selectedSet?.pieces ?? [],
-    [selectedSet]
+  const selectedSet = useMemo(
+    () => trackSets.find((set) => set.id === selectedSetId),
+    [trackSets, selectedSetId]
   );
+
+  const inventoryIssues = useMemo(() => {
+    if (!selectedSet) return [];
+
+    const keyForPiece = (piece: Pick<Piece, "type" | "length">) => {
+      if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+        return piece.type;
+      }
+
+      return `${piece.type}-${Math.round(Number(piece.length) * 1000) / 1000}`;
+    };
+
+    const availableCounts = new Map<string, number>();
+    for (const piece of selectedSet.pieces) {
+      const key = keyForPiece(piece);
+      availableCounts.set(key, (availableCounts.get(key) ?? 0) + 1);
+    }
+
+    const usedCounts = new Map<string, number>();
+    for (const piece of placedPieces) {
+      const key = keyForPiece(piece);
+      usedCounts.set(key, (usedCounts.get(key) ?? 0) + 1);
+    }
+
+    const issues: string[] = [];
+
+    for (const [key, used] of usedCounts) {
+      const available = availableCounts.get(key) ?? 0;
+      if (available >= used) continue;
+
+      const separator = key.indexOf("-");
+      const type = separator === -1 ? key : key.slice(0, separator);
+      const lengthValue = separator === -1 ? "0" : key.slice(separator + 1);
+      const label =
+        type === "yellow-marker"
+          ? "Yellow Marker"
+          : type === "red-marker"
+            ? "Red Marker"
+            : `${formatLength(Number(lengthValue))} ${
+                type === "straight" ? "Straight" : "Oval end"
+              }`;
+
+      issues.push(
+        available === 0
+          ? `${label}: uses ${used}, but your track set has none`
+          : `${label}: uses ${used}, but your track set has ${available}`
+      );
+    }
+
+    return issues;
+  }, [selectedSet, placedPieces]);
 
   const selectedPiece = useMemo(
     () => placedPieces.find((piece) => piece.instanceId === selectedPieceId) ?? null,
@@ -3141,12 +3118,6 @@ setSnapIndicator(null);
                     {position}
                   </button>
                 ))}
-
-                {selectedSet && selectedSet.pieces.length === 0 && (
-                  <p className="designer-note">
-                    This track set contains no usable track pieces. Edit the track set and add pieces before designing this track.
-                  </p>
-                )}
               </div>
             </fieldset>
             {!readOnly && (
@@ -3211,6 +3182,7 @@ setSnapIndicator(null);
                   disabled={readOnly}
                   onChange={(e) => {
                     setSelectedSetId(e.target.value);
+                    setTrackSetFallbackNotice("");
                     setSelectedPieceId(null);
                   }}>
                   {trackSets.map((set) => (
@@ -3219,8 +3191,14 @@ setSnapIndicator(null);
                 </select>
               </label>
 
+              {trackSetFallbackNotice && (
+                <p className="designer-note track-set-fallback-notice">
+                  {trackSetFallbackNotice}
+                </p>
+              )}
+
               <div className="designer-piece-list">
-                {availablePieces.map((piece) => (
+                {selectedSet?.pieces.map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
@@ -3310,18 +3288,20 @@ setSnapIndicator(null);
 className={`track-validation ${
   disconnectedEndpoints.length === 0 &&
   collidingPieceIds.length === 0 &&
-  boundaryViolations.length === 0
+  boundaryViolations.length === 0 &&
+  inventoryIssues.length === 0
     ? "valid"
     : "warning"
 }`}
 >
 {disconnectedEndpoints.length === 0 &&
 collidingPieceIds.length === 0 &&
-boundaryViolations.length === 0 ? (
+boundaryViolations.length === 0 &&
+inventoryIssues.length === 0 ? (
     <>
       <strong>✓ Track layout looks valid</strong>
       <span>
-        All required track ends are connected and no pieces overlap.
+        All required track ends are connected, no pieces overlap, and the track set contains all required pieces.
       </span>
     </>
   ) : (
@@ -3355,6 +3335,17 @@ boundaryViolations.length === 0 ? (
     {boundaryViolations.length === 1 ? "" : "s"} outside the track boundary
   </>
 )}
+
+{inventoryIssues.length > 0 && (
+  <>
+    {(disconnectedEndpoints.length > 0 ||
+      collidingPieceIds.length > 0 ||
+      boundaryViolations.length > 0) &&
+      " · "}
+    {inventoryIssues.length} track set inventory
+    {inventoryIssues.length === 1 ? " issue" : " issues"}
+  </>
+)}
         
       </span>
 
@@ -3379,6 +3370,19 @@ boundaryViolations.length === 0 ? (
   ` Move the highlighted piece${
     boundaryViolations.length === 1 ? "" : "s"
   } back inside the track area.`}
+
+{inventoryIssues.length > 0 && (
+  <>
+    {inventoryIssues.map((issue) => (
+      <span key={issue} className="inventory-validation-issue">
+        {issue}
+      </span>
+    ))}
+    <span>
+      Change the selected track set or adjust the design to use only pieces in its inventory.
+    </span>
+  </>
+)}
   
 </small>
     </>
