@@ -1389,3 +1389,48 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== PHASE 9.7 — PIECE LOCKING ===== */
+.lock-piece-button{
+  min-width:80px;
+  height:38px;
+  border:1px solid rgba(23,33,43,.22);
+  border-radius:9px;
+  background:#fff;
+  color:var(--dark);
+  font-weight:800;
+  cursor:pointer;
+}
+.lock-piece-button:hover:not(:disabled){
+  background:#f4f6f8;
+  border-color:var(--dark);
+}
+.lock-piece-button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+.lock-piece-button span{
+  font-size:15px;
+  margin-left:3px;
+}
+.placed-piece.locked{
+  cursor:not-allowed;
+}
+.placed-piece.locked:active{
+  cursor:not-allowed;
+}
+.placed-piece.locked .placed-line,
+.placed-piece.locked .placed-oval{
+  opacity:.78;
+}
+.piece-lock-indicator{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  z-index:20;
+  font-size:14px;
+  line-height:1;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.28));
+}
