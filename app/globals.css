@@ -1080,11 +1080,13 @@
 
 /* 8.10H Excel picking-list export */
 .tracks-header-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
-.tracks-secondary-button, .tracks-export-button { min-height:42px; padding:0 16px; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; transition:transform .15s ease,border-color .2s ease,background .2s ease; }
+.tracks-secondary-button, .tracks-export-button, .tracks-cancel-button { width:154px; min-height:42px; padding:0 16px; box-sizing:border-box; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; transition:transform .15s ease,border-color .2s ease,background .2s ease; }
 .tracks-secondary-button { border:1px solid var(--border); background:var(--surface-alt); color:var(--text); }
 .tracks-export-button { border:1px solid var(--text); background:var(--text); color:var(--surface); }
-.tracks-secondary-button:hover:not(:disabled), .tracks-export-button:hover:not(:disabled) { transform:translateY(-1px); }
-.tracks-secondary-button:disabled, .tracks-export-button:disabled { opacity:.45; cursor:not-allowed; }
+.tracks-secondary-button:hover:not(:disabled), .tracks-export-button:hover:not(:disabled), .tracks-cancel-button:hover:not(:disabled) { transform:translateY(-1px); }
+.tracks-secondary-button:disabled, .tracks-export-button:disabled, .tracks-cancel-button:disabled { opacity:.45; cursor:not-allowed; }
+.tracks-cancel-button { border:1px solid var(--border); background:var(--surface); color:var(--text); }
+.tracks-selection-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .tracks-selection-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 20px; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--surface-alt); }
 .tracks-selection-toolbar > div { display:flex; flex-direction:column; gap:3px; }
 .tracks-selection-toolbar strong { font-size:14px; }
@@ -1095,129 +1097,3 @@
 .saved-track-select-control { position:absolute; top:12px; right:12px; z-index:5; display:inline-flex; align-items:center; gap:7px; padding:7px 9px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.08); }
 .saved-track-select-control input { width:16px; height:16px; margin:0; accent-color:currentColor; cursor:pointer; }
 @media (max-width:800px) { .tracks-header-actions { width:100%; justify-content:flex-start; } .tracks-selection-toolbar { align-items:flex-start; flex-direction:column; } }
-
-
-/* 8.10H.3 — Account page export mode */
-.tracks-header-actions {
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  gap:10px;
-  flex-wrap:wrap;
-}
-.tracks-secondary-button,
-.tracks-export-button {
-  min-height:42px;
-  padding:0 16px;
-  border-radius:10px;
-  font:inherit;
-  font-weight:700;
-  cursor:pointer;
-}
-.tracks-secondary-button {
-  border:1px solid var(--border);
-  background:var(--surface-alt);
-  color:var(--text);
-}
-.tracks-export-button {
-  border:1px solid var(--text);
-  background:var(--text);
-  color:var(--surface);
-}
-.tracks-secondary-button:disabled,
-.tracks-export-button:disabled,
-.tracks-cancel-button:disabled {
-  opacity:.45;
-  cursor:not-allowed;
-}
-.tracks-selection-toolbar {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:16px;
-  margin:0 0 20px;
-  padding:14px 16px;
-  border:1px solid var(--border);
-  border-radius:12px;
-  background:var(--surface-alt);
-}
-.tracks-selection-toolbar-copy {
-  display:flex;
-  flex-direction:column;
-  gap:3px;
-}
-.tracks-selection-toolbar strong {
-  font-size:14px;
-}
-.tracks-selection-toolbar span {
-  color:var(--muted);
-  font-size:13px;
-}
-.tracks-selection-count {
-  flex:0 0 auto;
-  font-weight:800;
-  color:var(--text) !important;
-}
-.tracks-selection-actions {
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  gap:8px;
-  flex-wrap:wrap;
-}
-.saved-track-card {
-  position:relative;
-}
-.saved-track-card-selected {
-  outline:2px solid var(--text);
-  outline-offset:2px;
-}
-.saved-track-select-control {
-  position:absolute;
-  top:12px;
-  right:12px;
-  z-index:5;
-  display:inline-flex;
-  align-items:center;
-  gap:7px;
-  padding:7px 9px;
-  border:1px solid var(--border);
-  border-radius:9px;
-  background:var(--surface);
-  color:var(--text);
-  font-size:12px;
-  font-weight:700;
-  cursor:pointer;
-  box-shadow:0 2px 8px rgba(0,0,0,.08);
-}
-.saved-track-select-control input {
-  width:16px;
-  height:16px;
-  margin:0;
-  cursor:pointer;
-}
-.tracks-cancel-button {
-  min-height:42px;
-  padding:0 16px;
-  border:1px solid var(--border);
-  border-radius:10px;
-  background:var(--surface);
-  color:var(--text);
-  font:inherit;
-  font-weight:700;
-  cursor:pointer;
-}
-@media (max-width:800px) {
-  .tracks-header-actions {
-    width:100%;
-    justify-content:flex-start;
-  }
-  .tracks-selection-toolbar {
-    align-items:flex-start;
-    flex-direction:column;
-  }
-  .tracks-selection-actions {
-    width:100%;
-    justify-content:flex-start;
-  }
-}
