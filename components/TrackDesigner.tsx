@@ -2469,6 +2469,95 @@ function redo() {
   setSelectedPieceId(null);
 }
 
+useEffect(() => {
+  function handleKeyboardShortcut(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null;
+    const tagName = target?.tagName?.toLowerCase();
+    const isTextEntry =
+      tagName === "input" ||
+      tagName === "textarea" ||
+      tagName === "select" ||
+      target?.isContentEditable === true;
+
+    if (isTextEntry || readOnly || movingId !== null || draggingPiece !== null) {
+      return;
+    }
+
+    const isModifierPressed = event.ctrlKey || event.metaKey;
+
+    if (isModifierPressed && !event.shiftKey && event.key.toLowerCase() === "z") {
+      if (undoStack.length === 0) return;
+      event.preventDefault();
+      undo();
+      return;
+    }
+
+    if (
+      (isModifierPressed && event.key.toLowerCase() === "y") ||
+      (event.metaKey && event.shiftKey && event.key.toLowerCase() === "z")
+    ) {
+      if (redoStack.length === 0) return;
+      event.preventDefault();
+      redo();
+      return;
+    }
+
+    if (event.key === "Delete" || event.key === "Backspace") {
+      if (selectedPieceIdsRef.current.size === 0) return;
+      event.preventDefault();
+      deleteSelected();
+      return;
+    }
+
+    if (event.key === "ArrowLeft") {
+      if (selectedPieceIdsRef.current.size === 0) return;
+      event.preventDefault();
+      rotateSelected(-1);
+      return;
+    }
+
+    if (event.key === "ArrowRight") {
+      if (selectedPieceIdsRef.current.size === 0) return;
+      event.preventDefault();
+      rotateSelected(1);
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      if (!selectedPieceId) return;
+      event.preventDefault();
+      changeSelectedLength(1);
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      if (!selectedPieceId) return;
+      event.preventDefault();
+      changeSelectedLength(-1);
+    }
+  }
+
+  window.addEventListener("keydown", handleKeyboardShortcut);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyboardShortcut);
+  };
+}, [
+  readOnly,
+  movingId,
+  draggingPiece,
+  selectedPieceId,
+  undoStack.length,
+  redoStack.length,
+  placedPieces,
+  selectedPieceIds,
+  selectedPieceIdsRef,
+  selectedPiece,
+  availableLengths,
+  safeLength,
+  safeWidth,
+]);
+
 async function copyPublicTrack() {
   if (!user || !readOnly || !trackId || copying) return;
 
