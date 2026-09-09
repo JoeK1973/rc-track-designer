@@ -471,6 +471,9 @@ const [movingId, setMovingId] = useState<string | null>(null);
 const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
 const [snapIndicator, setSnapIndicator] = useState<{ x: number; y: number } | null>(null);
 const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+const [selectedPieceIds, setSelectedPieceIds] = useState<Set<string>>(
+  new Set()
+);
 const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
@@ -2143,6 +2146,9 @@ function selectNextValidationIssue() {
     validationSelectionIndex % disconnectedEndpoints.length;
 
   setSelectedPieceId(disconnectedEndpoints[nextIndex].instanceId);
+  setSelectedPieceIds(
+    new Set([disconnectedEndpoints[nextIndex].instanceId])
+  );
 
   setValidationSelectionIndex(
     (current) => (current + 1) % disconnectedEndpoints.length
@@ -2194,15 +2200,72 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
   if (readOnly) return;
   event.preventDefault();
   setSelectedPieceId(null);
+  setSelectedPieceIds(new Set());
   setDraggingPiece(piece);
   setDragPreview(null);
   setSnapIndicator(null);
+}
+
+function selectPiece(
+  event: React.PointerEvent,
+  instanceId: string
+) {
+  if (readOnly) return;
+
+  event.stopPropagation();
+  event.preventDefault();
+
+  const multiSelect = event.ctrlKey || event.metaKey;
+
+  if (multiSelect) {
+    setSelectedPieceIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(instanceId)) {
+        next.delete(instanceId);
+      } else {
+        next.add(instanceId);
+      }
+
+      return next;
+    });
+
+    setSelectedPieceId(instanceId);
+    return;
+  }
+
+  setSelectedPieceIds(new Set([instanceId]));
+  setSelectedPieceId(instanceId);
+}
+
+function clearSelection() {
+  setSelectedPieceId(null);
+  setSelectedPieceIds(new Set());
 }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
     if (readOnly) return;
     event.stopPropagation();
     event.preventDefault();
+
+    const multiSelect = event.ctrlKey || event.metaKey;
+
+    if (multiSelect) {
+      setSelectedPieceIds((current) => {
+        const next = new Set(current);
+
+        if (next.has(instanceId)) {
+          next.delete(instanceId);
+        } else {
+          next.add(instanceId);
+        }
+
+        return next;
+      });
+    } else {
+      setSelectedPieceIds(new Set([instanceId]));
+    }
+
     setSelectedPieceId(instanceId);
     setMovingId(instanceId);
   }
@@ -2271,6 +2334,7 @@ function deleteSelected() {
       current.filter((piece) => piece.instanceId !== selectedPieceId)
     );
     setSelectedPieceId(null);
+  setSelectedPieceIds(new Set());
   }
 
 function undo() {
@@ -2282,6 +2346,7 @@ function undo() {
   setRedoStack((current) => [...current, placedPieces]);
   setPlacedPieces(previousState);
   setSelectedPieceId(null);
+  setSelectedPieceIds(new Set());
 }
 
 function redo() {
@@ -3035,6 +3100,11 @@ boundaryViolations.length === 0 ? (
 
 <div className="piece-controls">
   <div className="piece-controls-info">
+    {selectedPieceIds.size > 1 && (
+      <span className="multi-selection-status">
+        {selectedPieceIds.size} pieces selected
+      </span>
+    )}
     {selectedPiece ? (
       <>
 <strong>
@@ -3193,7 +3263,7 @@ selectedPiece.type === "red-marker"
   }
 
   if (event.target === event.currentTarget) {
-    setSelectedPieceId(null);
+    clearSelection();
   }
 }}
               className={`track-canvas rostrum-${rostrum} ${draggingPiece ? "is-droppable" : ""}`}
@@ -3238,7 +3308,7 @@ const lengthPercent =
         key={piece.instanceId}
         data-instance-id={piece.instanceId}
 className={`placed-piece ${piece.type} ${
-  selectedPieceId === piece.instanceId ? "selected" : ""
+  selectedPieceIds.has(piece.instanceId) ? "selected" : ""
 } ${
   collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
 } ${
@@ -3292,7 +3362,7 @@ className={`placed-piece ${piece.type} ${
     return;
   }
 
-  startMoving(event, piece.instanceId);
+  selectPiece(event, piece.instanceId);
 }}
         
       >
@@ -3365,6 +3435,7 @@ className={`placed-piece ${piece.type} ${
       onPointerDown={(event) => {
         event.stopPropagation();
         setSelectedPieceId(instanceId);
+        setSelectedPieceIds(new Set([instanceId]));
       }}
     >
       <span>!</span>
