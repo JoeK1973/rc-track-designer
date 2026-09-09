@@ -2325,6 +2325,31 @@ setPlacedPieces((current) =>
     );
   }
 
+function duplicateSelected() {
+  if (readOnly || selectedPieceIds.size === 0) return;
+
+  const selectedPieces = placedPieces.filter((piece) =>
+    selectedPieceIds.has(piece.instanceId)
+  );
+
+  if (selectedPieces.length === 0) return;
+
+  const duplicateOffsetX = 2;
+  const duplicateOffsetY = 2;
+
+  const duplicatedPieces = selectedPieces.map((piece) => ({
+    ...piece,
+    instanceId: `${piece.type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    x: Math.min(100, Math.max(0, piece.x + (duplicateOffsetX / safeLength) * 100)),
+    y: Math.min(100, Math.max(0, piece.y + (duplicateOffsetY / safeWidth) * 100)),
+  }));
+
+  setPlacedPieces((current) => [...current, ...duplicatedPieces]);
+  setSelectedPieceId(duplicatedPieces[0].instanceId);
+  setSelectedPieceIds(new Set(duplicatedPieces.map((piece) => piece.instanceId)));
+  setSaveMessage('');
+}
+
 function deleteSelected() {
   if (readOnly || !selectedPieceId) return;
 
@@ -3212,10 +3237,19 @@ selectedPiece.type === "red-marker"
 
     <button
       type="button"
+      className="duplicate-piece-button"
+      onClick={duplicateSelected}
+      disabled={readOnly || selectedPieceIds.size === 0}
+      title="Duplicate selected piece(s)"
+    >
+      ⧉ <span>Duplicate</span>
+    </button>
+    <button
+      type="button"
       className="delete-piece-button"
       onClick={deleteSelected}
-      disabled={readOnly || !selectedPiece}
-      title="Delete selected piece"
+      disabled={readOnly || selectedPieceIds.size === 0}
+      title="Delete selected piece(s)"
     >
       🗑 <span>Delete</span>
     </button>
