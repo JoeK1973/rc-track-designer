@@ -32,6 +32,7 @@ export default function Header() {
       <nav className="header-actions">
         <Link href="/designer" className="nav-button">Designer</Link>
         <Link href="/track-sets" className="nav-button">Track Sets</Link>
+        <Link href="/public-tracks" className="nav-button">Public Tracks</Link>
         <Link href="/account" className="nav-button">My Tracks</Link>
 
         {loading ? (
