@@ -475,6 +475,7 @@ const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
 const [selectedPieceIds, setSelectedPieceIds] = useState<Set<string>>(
   new Set()
 );
+const selectedPieceIdsRef = useRef<Set<string>>(new Set());
 const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
@@ -497,6 +498,10 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    selectedPieceIdsRef.current = new Set(selectedPieceIds);
+  }, [selectedPieceIds]);
 
   useEffect(() => {
     let unsubscribeSets: (() => void) | undefined;
@@ -2423,9 +2428,9 @@ function duplicateSelected() {
 }
 
 function deleteSelected() {
-  if (readOnly || selectedPieceIds.size === 0) return;
+  const idsToDelete = new Set(selectedPieceIdsRef.current);
 
-  const idsToDelete = new Set(selectedPieceIds);
+  if (readOnly || idsToDelete.size === 0) return;
 
   recordHistory();
 
@@ -2434,6 +2439,7 @@ function deleteSelected() {
   );
 
   setSelectedPieceId(null);
+  selectedPieceIdsRef.current = new Set();
   setSelectedPieceIds(new Set());
   setMovingId(null);
   movingIdsRef.current = new Set();
