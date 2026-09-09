@@ -1208,35 +1208,43 @@
 .public-track-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 22px;
+  border-radius: 16px;
+  padding: 16px;
   overflow: hidden;
 }
 
 .public-track-preview {
-  border-radius: 14px;
-  padding: 12px;
+  border-radius: 12px;
+  padding: 0;
   box-shadow: none;
   background: #151515;
+}
+
+.public-track-preview .track-preview-grid {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 12px;
 }
 
 .public-track-card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 12px;
+  margin-top: 10px;
 }
 
 .public-track-card-header h2 {
-  margin: 6px 0 3px;
-  font-size: 24px;
+  margin: 5px 0 3px;
+  font-size: 22px;
 }
 
 .public-track-card-header p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .public-track-badge {
@@ -1250,23 +1258,31 @@
   letter-spacing: .08em;
 }
 
+.public-track-owner {
+  margin-top: 3px !important;
+}
+
+.public-track-owner strong {
+  color: var(--text);
+}
+
 .public-track-details {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 18px;
+  gap: 9px;
+  margin-top: 12px;
 }
 
 .public-track-details > div {
   background: #f7f9fa;
-  border-radius: 10px;
-  padding: 12px;
+  border-radius: 9px;
+  padding: 9px 10px;
 }
 
 .public-track-details span {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -1274,14 +1290,14 @@
 }
 
 .public-track-details strong {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .public-track-card-footer {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .public-track-view-button {
