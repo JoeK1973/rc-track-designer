@@ -619,7 +619,49 @@ useEffect(() => {
         setRostrum(data.rostrum);
       }
 
-      setSelectedSetId(data.trackSetId ?? "");
+      const referencedTrackSetId =
+        typeof data.trackSetId === "string" ? data.trackSetId : "";
+
+      if (referencedTrackSetId) {
+        setSelectedSetId(referencedTrackSetId);
+
+        try {
+          const trackSetSnapshot = await getDoc(
+            doc(db, "trackSets", referencedTrackSetId)
+          );
+
+          if (trackSetSnapshot.exists()) {
+            const trackSetData = trackSetSnapshot.data();
+
+            if (trackSetData.ownerId === currentUser.uid) {
+              const referencedTrackSet: TrackSet = {
+                id: trackSetSnapshot.id,
+                name: trackSetData.name ?? "Unnamed track set",
+                ownerId: trackSetData.ownerId,
+                pieces: Array.isArray(trackSetData.pieces)
+                  ? trackSetData.pieces
+                  : [],
+              };
+
+              setTrackSets((current) => {
+                const exists = current.some(
+                  (set) => set.id === referencedTrackSet.id
+                );
+
+                return exists
+                  ? current.map((set) =>
+                      set.id === referencedTrackSet.id
+                        ? { ...set, ...referencedTrackSet }
+                        : set
+                    )
+                  : [...current, referencedTrackSet];
+              });
+            }
+          }
+        } catch (trackSetError) {
+          console.error("Unable to load the track set for this track:", trackSetError);
+        }
+      }
 
       setPlacedPieces(
         Array.isArray(data.placedPieces)
