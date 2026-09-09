@@ -29,6 +29,8 @@ type TrackDesign = {
   id: string;
   name: string;
   ownerId: string;
+  ownerName?: string;
+  ownerEmail?: string;
   visibility?: "private" | "public";
   trackLength: number;
   trackWidth: number;
@@ -48,7 +50,10 @@ function TrackPreview({ track }: { track: TrackDesign }) {
   const trackWidth = Number(track.trackWidth) || 8;
 
   return (
-    <div className="track-preview public-track-preview">
+    <div
+      className="track-preview public-track-preview"
+      style={{ aspectRatio: `${trackLength} / ${trackWidth}` }}
+    >
       <div
         className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
       >
@@ -232,6 +237,8 @@ export default function PublicTracksPage() {
     try {
       const copiedTrack = await addDoc(collection(db, "trackDesigns"), {
         ownerId: user.uid,
+        ownerName: user.displayName || "",
+        ownerEmail: user.email || "",
         name: `${track.name || "Untitled Track"} (Copy)`,
         trackLength: Number(track.trackLength) || 12,
         trackWidth: Number(track.trackWidth) || 8,
@@ -360,6 +367,7 @@ export default function PublicTracksPage() {
                   <span className="public-track-badge">PUBLIC</span>
                   <h2>{track.name || "Untitled Track"}</h2>
                   <p>Updated {formatDate(track.updatedAt ?? track.createdAt)}</p>
+                  <p className="public-track-owner">Created by <strong>{track.ownerName || track.ownerEmail || (track.ownerId === user?.uid ? user?.displayName || user?.email : "Track owner")}</strong></p>
                 </div>
                 <span className="saved-track-piece-count">
                   {track.placedPieces?.length ?? 0} pieces
