@@ -19,7 +19,7 @@ import { formatLength, normaliseLength } from "@/lib/formatLength";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker";
   length: number;
 };
 
@@ -42,7 +42,7 @@ export default function TrackSetManager() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingTrackSetId, setEditingTrackSetId] = useState<string | null>(null);
-  const [pieceType, setPieceType] = useState<"straight" | "oval">("straight");
+  const [pieceType, setPieceType] = useState<"straight" | "oval" | "yellow-marker" | "red-marker">("straight");
   const [length, setLength] = useState("");
   const [pieces, setPieces] = useState<TrackPiece[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,9 +142,10 @@ export default function TrackSetManager() {
   }, []);
 
   function addPiece() {
-    const value = normaliseLength(length);
+    const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
+    const value = isMarker ? 0 : normaliseLength(length);
 
-    if (!value) {
+    if (!isMarker && !value) {
       setMessage("Enter a valid track length greater than zero.");
       return;
     }
@@ -388,10 +389,16 @@ export default function TrackSetManager() {
               Track piece type
               <select
                 value={pieceType}
-                onChange={(event) => setPieceType(event.target.value as "straight" | "oval")}
+                onChange={(event) =>
+                  setPieceType(
+                    event.target.value as "straight" | "oval" | "yellow-marker" | "red-marker"
+                  )
+                }
               >
                 <option value="straight">Straight line</option>
                 <option value="oval">Straight line with oval end</option>
+                <option value="yellow-marker">Yellow marker</option>
+                <option value="red-marker">Red marker</option>
               </select>
             </label>
 
@@ -400,8 +407,13 @@ export default function TrackSetManager() {
               <input
                 value={length}
                 onChange={(event) => setLength(event.target.value)}
-                placeholder="e.g. 0.825 or 1.5"
+                placeholder={
+                  pieceType === "yellow-marker" || pieceType === "red-marker"
+                    ? "Not required"
+                    : "e.g. 0.825 or 1.5"
+                }
                 inputMode="decimal"
+                disabled={pieceType === "yellow-marker" || pieceType === "red-marker"}
               />
             </label>
 
@@ -415,10 +427,28 @@ export default function TrackSetManager() {
               {pieces.map((piece) => (
                 <div className="piece-row" key={piece.id}>
                   <span className={`piece-symbol ${piece.type}`}>
-                    {piece.type === "straight" ? "━" : "━◯"}
+                    {piece.type === "straight"
+                      ? "━"
+                      : piece.type === "oval"
+                        ? "━◯"
+                        : piece.type === "yellow-marker"
+                          ? "Y"
+                          : "R"}
                   </span>
-                  <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
-                  <strong>{formatLength(piece.length)}</strong>
+                  <span>
+                    {piece.type === "straight"
+                      ? "Straight"
+                      : piece.type === "oval"
+                        ? "Oval end"
+                        : piece.type === "yellow-marker"
+                          ? "Yellow marker"
+                          : "Red marker"}
+                  </span>
+                  <strong>
+                    {piece.type === "yellow-marker" || piece.type === "red-marker"
+                      ? "—"
+                      : formatLength(piece.length)}
+                  </strong>
                   <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">×</button>
                 </div>
               ))}
@@ -494,9 +524,29 @@ export default function TrackSetManager() {
                 <div className="saved-piece-list">
                   {trackSet.pieces.map((piece) => (
                     <div key={piece.id}>
-                      <span>{piece.type === "straight" ? "━" : "━◯"}</span>
-                      <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
-                      <strong>{formatLength(piece.length)}</strong>
+                      <span>
+                        {piece.type === "straight"
+                          ? "━"
+                          : piece.type === "oval"
+                            ? "━◯"
+                            : piece.type === "yellow-marker"
+                              ? "Y"
+                              : "R"}
+                      </span>
+                      <span>
+                        {piece.type === "straight"
+                          ? "Straight"
+                          : piece.type === "oval"
+                            ? "Oval end"
+                            : piece.type === "yellow-marker"
+                              ? "Yellow marker"
+                              : "Red marker"}
+                      </span>
+                      <strong>
+                        {piece.type === "yellow-marker" || piece.type === "red-marker"
+                          ? "—"
+                          : formatLength(piece.length)}
+                      </strong>
                     </div>
                   ))}
                 </div>
@@ -541,9 +591,29 @@ export default function TrackSetManager() {
                 <div className="saved-piece-list">
                   {trackSet.pieces.map((piece) => (
                     <div key={piece.id}>
-                      <span>{piece.type === "straight" ? "━" : "━◯"}</span>
-                      <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
-                      <strong>{formatLength(piece.length)}</strong>
+                      <span>
+                        {piece.type === "straight"
+                          ? "━"
+                          : piece.type === "oval"
+                            ? "━◯"
+                            : piece.type === "yellow-marker"
+                              ? "Y"
+                              : "R"}
+                      </span>
+                      <span>
+                        {piece.type === "straight"
+                          ? "Straight"
+                          : piece.type === "oval"
+                            ? "Oval end"
+                            : piece.type === "yellow-marker"
+                              ? "Yellow marker"
+                              : "Red marker"}
+                      </span>
+                      <strong>
+                        {piece.type === "yellow-marker" || piece.type === "red-marker"
+                          ? "—"
+                          : formatLength(piece.length)}
+                      </strong>
                     </div>
                   ))}
                 </div>
