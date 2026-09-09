@@ -3456,6 +3456,19 @@ inventoryIssues.length === 0 ? (
     </span>
   ) : (
     <div style={{ fontSize: "0.9rem" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(180px, 280px) 56px",
+          gap: "4px 16px",
+          alignItems: "baseline",
+          marginBottom: "6px",
+        }}
+      >
+        <strong style={{ fontSize: "0.82rem" }}>Item</strong>
+        <strong style={{ fontSize: "0.82rem", textAlign: "right" }}>Qty</strong>
+      </div>
+
       {(["Track Pieces", "Markers", "Connectors"] as const).map(
         (section) => {
           const sectionRows = pickingList.filter(
@@ -3478,8 +3491,9 @@ inventoryIssues.length === 0 ? (
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "minmax(0, 1fr) 72px",
+                  gridTemplateColumns: "minmax(180px, 280px) 56px",
                   gap: "4px 16px",
+                  alignItems: "baseline",
                 }}
               >
                 {sectionRows.map((row) => (
