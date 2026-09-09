@@ -31,6 +31,29 @@ type Piece = {
   length: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
+
+function normaliseTrackSet(id: string, data: Record<string, any>): TrackSet {
+  const rawPieces = Array.isArray(data.pieces) ? data.pieces : [];
+
+  return {
+    id,
+    name: typeof data.name === "string" ? data.name : "Unnamed track set",
+    ownerId: typeof data.ownerId === "string" ? data.ownerId : "",
+    pieces: rawPieces
+      .map((piece: any) => ({
+        id: typeof piece?.id === "string" ? piece.id : crypto.randomUUID(),
+        type: piece?.type,
+        length: Number(piece?.length) || 0,
+      }))
+      .filter(
+        (piece: Piece) =>
+          piece.type === "straight" ||
+          piece.type === "oval" ||
+          piece.type === "yellow-marker" ||
+          piece.type === "red-marker"
+      ),
+  };
+}
 type TrackVisibility = "private" | "public";
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
@@ -527,10 +550,9 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
       unsubscribeSets = onSnapshot(
         q,
         (snapshot) => {
-          const sets = snapshot.docs.map((item) => ({
-            id: item.id,
-            ...(item.data() as Omit<TrackSet, "id">),
-          }));
+          const sets = snapshot.docs.map((item) =>
+            normaliseTrackSet(item.id, item.data())
+          );
 
           setTrackSets(sets);
 
@@ -634,33 +656,10 @@ useEffect(() => {
           );
 
           if (trackSetSnapshot.exists()) {
-            const trackSetData = trackSetSnapshot.data();
-            const rawPieces = Array.isArray(trackSetData.pieces)
-              ? trackSetData.pieces
-              : [];
-
-            const referencedTrackSet: TrackSet = {
-              id: trackSetSnapshot.id,
-              name: typeof trackSetData.name === "string"
-                ? trackSetData.name
-                : "Unnamed track set",
-              ownerId: typeof trackSetData.ownerId === "string"
-                ? trackSetData.ownerId
-                : currentUser.uid,
-              pieces: rawPieces
-                .map((piece: any) => ({
-                  id: typeof piece?.id === "string" ? piece.id : crypto.randomUUID(),
-                  type: piece?.type,
-                  length: Number(piece?.length) || 0,
-                }))
-                .filter(
-                  (piece: Piece) =>
-                    piece.type === "straight" ||
-                    piece.type === "oval" ||
-                    piece.type === "yellow-marker" ||
-                    piece.type === "red-marker"
-                ),
-            };
+            const referencedTrackSet = normaliseTrackSet(
+              trackSetSnapshot.id,
+              trackSetSnapshot.data()
+            );
 
             setResolvedTrackSet(referencedTrackSet);
 
@@ -713,11 +712,55 @@ useEffect(() => {
   };
 }, [user]);
 
-  const selectedSet = useMemo(
-    () =>
-      trackSets.find((set) => set.id === selectedSetId) ??
-      (resolvedTrackSet?.id === selectedSetId ? resolvedTrackSet : null),
-    [trackSets, selectedSetId, resolvedTrackSet]
+  useEffect(() => {
+    if (!user || !selectedSetId) return;
+
+    const localSet = trackSets.find((set) => set.id === selectedSetId);
+
+    if (localSet && localSet.pieces.length > 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSelectedTrackSet() {
+      try {
+        const snapshot = await getDoc(doc(db, "trackSets", selectedSetId));
+        if (!snapshot.exists() || cancelled) return;
+
+        const trackSet = normaliseTrackSet(snapshot.id, snapshot.data());
+
+        setResolvedTrackSet(trackSet);
+        setTrackSets((current) => {
+          const existing = current.some((set) => set.id === trackSet.id);
+          return existing
+            ? current.map((set) => (set.id === trackSet.id ? trackSet : set))
+            : [...current, trackSet];
+        });
+      } catch (loadError) {
+        console.error("Unable to load the selected track set:", loadError);
+      }
+    }
+
+    loadSelectedTrackSet();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, selectedSetId, trackSets]);
+
+  const selectedSet = useMemo(() => {
+    const localSet = trackSets.find((set) => set.id === selectedSetId);
+
+    if (localSet) return localSet;
+    if (resolvedTrackSet?.id === selectedSetId) return resolvedTrackSet;
+
+    return null;
+  }, [trackSets, selectedSetId, resolvedTrackSet]);
+
+  const availablePieces = useMemo(
+    () => selectedSet?.pieces ?? [],
+    [selectedSet]
   );
 
   const selectedPiece = useMemo(
@@ -3177,7 +3220,7 @@ setSnapIndicator(null);
               </label>
 
               <div className="designer-piece-list">
-                {(selectedSet?.pieces ?? []).map((piece) => (
+                {availablePieces.map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
