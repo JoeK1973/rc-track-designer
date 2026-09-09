@@ -104,6 +104,7 @@ export default function TrackSetManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [trackSetSearch, setTrackSetSearch] = useState("");
   const [visibility, setVisibility] = useState<TrackVisibility>("private");
 
   useEffect(() => {
@@ -429,19 +430,88 @@ export default function TrackSetManager() {
     }
   }
 
+  const filteredTrackSets = trackSets.filter((trackSet) => {
+    const term = trackSetSearch.trim().toLowerCase();
+    if (!term) return true;
+
+    return (
+      trackSet.name.toLowerCase().includes(term) ||
+      (trackSet.description ?? "").toLowerCase().includes(term)
+    );
+  });
+
   if (!loading && !user) {
     return (
-      <div className="track-sets-login">
+      <div className="track-set-manager-v2 track-sets-login">
         <h2>Login required</h2>
         <p>Please log in to create and manage your club track sets.</p>
       </div>
     );
   }
 
+  const pieceLabel = (type: TrackPiece["type"]) => {
+    if (type === "straight") return "Straight";
+    if (type === "oval") return "Oval end";
+    if (type === "yellow-marker") return "Yellow marker";
+    return "Red marker";
+  };
+
+  const pieceSymbol = (piece: TrackPiece) => {
+    if (piece.type === "straight") return <span className="inventory-symbol inventory-symbol-straight" aria-hidden="true" />;
+    if (piece.type === "oval") return <span className="inventory-symbol inventory-symbol-oval" aria-hidden="true" />;
+    return <span className={`inventory-symbol inventory-symbol-marker inventory-symbol-${piece.type}`} aria-hidden="true" />;
+  };
+
+  const renderInventoryTable = (source: TrackPiece[]) => {
+    const straight = source.filter((piece) => piece.type === "straight");
+    const oval = source.filter((piece) => piece.type === "oval");
+    const markers = source.filter(
+      (piece) => piece.type === "yellow-marker" || piece.type === "red-marker"
+    );
+
+    const renderRow = (piece: TrackPiece) => (
+      <div className="inventory-table-row" key={piece.id}>
+        <div className="inventory-piece-name">
+          {pieceSymbol(piece)}
+          <span>{pieceLabel(piece.type)}</span>
+        </div>
+        <div className="inventory-piece-length">
+          {piece.type === "yellow-marker" || piece.type === "red-marker"
+            ? "—"
+            : formatLength(piece.length)}
+        </div>
+        <div className="inventory-piece-qty">
+          {formatInventoryQuantity(piece.quantity)}
+        </div>
+      </div>
+    );
+
+    const renderGroup = (title: string, items: TrackPiece[]) =>
+      items.length > 0 ? (
+        <div className="inventory-table-group" key={title}>
+          <div className="inventory-table-group-title">{title}</div>
+          {items.map(renderRow)}
+        </div>
+      ) : null;
+
+    return (
+      <div className="inventory-table">
+        <div className="inventory-table-header">
+          <span>Piece</span>
+          <span>Length</span>
+          <span>Qty</span>
+        </div>
+        {renderGroup("Straight pieces", straight)}
+        {renderGroup("Oval ends", oval)}
+        {renderGroup("Markers", markers)}
+      </div>
+    );
+  };
+
   return (
-    <div className="track-sets-layout">
+    <div className="track-sets-layout track-set-manager-v2">
       <section className="track-set-editor">
-        <div>
+        <div className="track-set-manager-heading">
           <p className="eyebrow">TRACK PIECE INVENTORY</p>
           <h2>{editingTrackSetId ? "Edit track set" : "Create a track set"}</h2>
           <p className="section-intro">
@@ -479,25 +549,29 @@ export default function TrackSetManager() {
                 className={visibility === "private" ? "active" : ""}
                 onClick={() => setVisibility("private")}
               >
-                Private
+                <span aria-hidden="true">🔒</span> Private
               </button>
               <button
                 type="button"
                 className={visibility === "public" ? "active" : ""}
                 onClick={() => setVisibility("public")}
               >
-                Public
+                <span aria-hidden="true">🌐</span> Public
               </button>
+              <span className="track-set-visibility-help">
+                Public track sets can be viewed and copied by other signed-in users. Private
+                track sets are only available to you.
+              </span>
             </div>
-            <span className="track-set-visibility-help">
-              Public track sets can be viewed and copied by other signed-in users.
-              Private track sets are only available to you.
-            </span>
           </fieldset>
+
+          <div className="piece-entry-heading">
+            <h3>Add / update a track piece</h3>
+          </div>
 
           <div className="piece-entry">
             <label>
-              Track piece type
+              Piece type
               <select
                 value={pieceType}
                 onChange={(event) =>
@@ -514,14 +588,14 @@ export default function TrackSetManager() {
             </label>
 
             <label>
-              Length in metres
+              Length (m)
               <input
                 value={length}
                 onChange={(event) => setLength(event.target.value)}
                 placeholder={
                   pieceType === "yellow-marker" || pieceType === "red-marker"
                     ? "Not required"
-                    : "e.g. 0.825 or 1.5"
+                    : "e.g. 0.825"
                 }
                 inputMode="decimal"
                 disabled={pieceType === "yellow-marker" || pieceType === "red-marker"}
@@ -551,24 +625,10 @@ export default function TrackSetManager() {
             <div className="piece-list">
               {pieces.map((piece) => (
                 <div className="piece-row" key={piece.id}>
-                  <span className={`piece-symbol ${piece.type}`}>
-                    {piece.type === "straight"
-                      ? "━"
-                      : piece.type === "oval"
-                        ? "━◯"
-                        : piece.type === "yellow-marker"
-                          ? "Y"
-                          : "R"}
-                  </span>
-                  <span>
-                    {piece.type === "straight"
-                      ? "Straight"
-                      : piece.type === "oval"
-                        ? "Oval end"
-                        : piece.type === "yellow-marker"
-                          ? "Yellow marker"
-                          : "Red marker"}
-                  </span>
+                  <div className="piece-row-name">
+                    {pieceSymbol(piece)}
+                    <span>{pieceLabel(piece.type)}</span>
+                  </div>
                   <strong>
                     {piece.type === "yellow-marker" || piece.type === "red-marker"
                       ? "—"
@@ -585,7 +645,17 @@ export default function TrackSetManager() {
                       aria-label={`Quantity for ${piece.type} ${piece.length}`}
                     />
                   </label>
-                  <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">×</button>
+                  <button
+                    type="button"
+                    onClick={() => removePiece(piece.id)}
+                    aria-label={`Remove ${pieceLabel(piece.type)} ${
+                      piece.type === "yellow-marker" || piece.type === "red-marker"
+                        ? ""
+                        : formatLength(piece.length)
+                    }`}
+                  >
+                    ×
+                  </button>
                 </div>
               ))}
             </div>
@@ -604,7 +674,12 @@ export default function TrackSetManager() {
                   : "Save track set"}
             </button>
             {editingTrackSetId && (
-              <button type="button" className="secondary-button" onClick={resetEditor} disabled={saving}>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={resetEditor}
+                disabled={saving}
+              >
                 Cancel edit
               </button>
             )}
@@ -613,91 +688,80 @@ export default function TrackSetManager() {
       </section>
 
       <section className="saved-track-sets">
-        <p className="eyebrow">MY TRACK SETS</p>
-        <h2>Saved track sets</h2>
+        <div className="saved-track-sets-heading">
+          <div>
+            <p className="eyebrow">MY TRACK SETS</p>
+            <h2>Saved track sets</h2>
+          </div>
+          <label className="track-set-search">
+            <span aria-hidden="true">⌕</span>
+            <input
+              value={trackSetSearch}
+              onChange={(event) => setTrackSetSearch(event.target.value)}
+              placeholder="Search track sets..."
+              aria-label="Search track sets"
+            />
+          </label>
+        </div>
 
         {loading ? (
           <p className="section-intro">Loading your track sets...</p>
-        ) : trackSets.length === 0 ? (
+        ) : filteredTrackSets.length === 0 ? (
           <div className="empty-track-sets">
-            <p>No track sets saved yet.</p>
-            <span>Create your first club track inventory using the form.</span>
+            <p>{trackSets.length === 0 ? "No track sets saved yet." : "No track sets match your search."}</p>
+            <span>
+              {trackSets.length === 0
+                ? "Create your first club track inventory using the form."
+                : "Try a different name or description."}
+            </span>
           </div>
         ) : (
           <div className="track-set-cards">
-            {trackSets.map((trackSet) => (
-              <article className="track-set-card" key={trackSet.id}>
-                <div className="track-set-card-heading">
-                  <div>
-                    <h3>{trackSet.name}</h3>
-                    <p>{inventoryItemCount(trackSet.pieces)} inventory piece{inventoryItemCount(trackSet.pieces) === "1" ? "" : "s"}</p>
-                    {trackSet.description && <p>{trackSet.description}</p>}
-                  </div>
-                  <div className="track-set-card-actions">
-                    <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
-                      Edit
-                    </button>
-                    <span className="track-set-visibility-badge">
-                      {trackSet.visibility === "public" ? "Public" : "Private"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        changeTrackSetVisibility(
-                          trackSet,
-                          trackSet.visibility === "public" ? "private" : "public"
-                        )
-                      }
-                    >
-                      Make {trackSet.visibility === "public" ? "private" : "public"}
-                    </button>
-                    <button type="button" onClick={() => deleteTrackSet(trackSet.id)}>
-                      Delete
-                    </button>
-                  </div>
-                </div>
-
-                <div className="saved-piece-list">
-                  {trackSet.pieces.map((piece) => (
-                    <div key={piece.id}>
-                      <span>
-                        {piece.type === "straight"
-                          ? "━"
-                          : piece.type === "oval"
-                            ? "━◯"
-                            : piece.type === "yellow-marker"
-                              ? "Y"
-                              : "R"}
+            {filteredTrackSets.map((trackSet) => {
+              const isPublic = trackSet.visibility === "public";
+              return (
+                <article className="track-set-card" key={trackSet.id}>
+                  <div className="track-set-card-heading">
+                    <div className="track-set-card-title">
+                      <h3>{trackSet.name}</h3>
+                      <span className={`track-set-visibility-badge ${isPublic ? "public" : "private"}`}>
+                        {isPublic ? "🌐 Public" : "🔒 Private"}
                       </span>
-                      <span>
-                        {piece.type === "straight"
-                          ? "Straight"
-                          : piece.type === "oval"
-                            ? "Oval end"
-                            : piece.type === "yellow-marker"
-                              ? "Yellow marker"
-                              : "Red marker"}
-                      </span>
-                      <strong>
-                        {piece.type === "yellow-marker" || piece.type === "red-marker"
-                          ? "—"
-                          : formatLength(piece.length)}
-                      </strong>
-                      <em className="saved-piece-quantity">
-                        Qty: {formatInventoryQuantity(piece.quantity)}
-                      </em>
                     </div>
-                  ))}
-                </div>
-              </article>
-            ))}
+                    {trackSet.description && <p>{trackSet.description}</p>}
+                    <div className="track-set-card-actions">
+                      <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
+                        ✎ Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          changeTrackSetVisibility(trackSet, isPublic ? "private" : "public")
+                        }
+                      >
+                        {isPublic ? "🔒 Make private" : "🌐 Make public"}
+                      </button>
+                      <button type="button" className="danger-action" onClick={() => deleteTrackSet(trackSet.id)}>
+                        🗑 Delete
+                      </button>
+                    </div>
+                  </div>
+
+                  {renderInventoryTable(trackSet.pieces)}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
 
       <section className="saved-track-sets public-track-sets">
-        <p className="eyebrow">PUBLIC TRACK SETS</p>
-        <h2>Track sets shared by other users</h2>
+        <div className="saved-track-sets-heading">
+          <div>
+            <p className="eyebrow">PUBLIC TRACK SETS</p>
+            <h2>Track sets shared by other users</h2>
+          </div>
+        </div>
         <p className="section-intro">
           Public track sets can be viewed and copied into your own inventory.
         </p>
@@ -712,53 +776,18 @@ export default function TrackSetManager() {
             {publicTrackSets.map((trackSet) => (
               <article className="track-set-card" key={trackSet.id}>
                 <div className="track-set-card-heading">
-                  <div>
+                  <div className="track-set-card-title">
                     <h3>{trackSet.name}</h3>
-                    <p>{inventoryItemCount(trackSet.pieces)} inventory piece{inventoryItemCount(trackSet.pieces) === "1" ? "" : "s"}</p>
+                    <span className="track-set-visibility-badge public">🌐 Public</span>
                   </div>
+                  {trackSet.description && <p>{trackSet.description}</p>}
                   <div className="track-set-card-actions">
-                    <span className="track-set-visibility-badge public">Public</span>
-                    <button
-                      type="button"
-                      onClick={() => copyPublicTrackSet(trackSet)}
-                    >
+                    <button type="button" onClick={() => copyPublicTrackSet(trackSet)}>
                       Copy to my track sets
                     </button>
                   </div>
                 </div>
-
-                <div className="saved-piece-list">
-                  {trackSet.pieces.map((piece) => (
-                    <div key={piece.id}>
-                      <span>
-                        {piece.type === "straight"
-                          ? "━"
-                          : piece.type === "oval"
-                            ? "━◯"
-                            : piece.type === "yellow-marker"
-                              ? "Y"
-                              : "R"}
-                      </span>
-                      <span>
-                        {piece.type === "straight"
-                          ? "Straight"
-                          : piece.type === "oval"
-                            ? "Oval end"
-                            : piece.type === "yellow-marker"
-                              ? "Yellow marker"
-                              : "Red marker"}
-                      </span>
-                      <strong>
-                        {piece.type === "yellow-marker" || piece.type === "red-marker"
-                          ? "—"
-                          : formatLength(piece.length)}
-                      </strong>
-                      <em className="saved-piece-quantity">
-                        Qty: {formatInventoryQuantity(piece.quantity)}
-                      </em>
-                    </div>
-                  ))}
-                </div>
+                {renderInventoryTable(trackSet.pieces)}
               </article>
             ))}
           </div>
