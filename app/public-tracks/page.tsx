@@ -73,6 +73,17 @@ function TrackPreview({ track }: { track: TrackDesign }) {
           preserveAspectRatio="xMidYMid meet"
           className="track-preview-svg"
         >
+          <rect
+            x="0"
+            y="0"
+            width={trackLength}
+            height={trackWidth}
+            fill="none"
+            stroke="rgba(0, 0, 0, 0.5)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
           {pieces.map((piece) => {
             const centreX = (piece.x / 100) * trackLength;
             const centreY = (piece.y / 100) * trackWidth;
