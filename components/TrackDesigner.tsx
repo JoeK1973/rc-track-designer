@@ -31,6 +31,7 @@ type Piece = {
   length: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
+type TrackVisibility = "private" | "public";
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
 type CanvasPoint = {
@@ -483,6 +484,9 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
+  const [trackVisibility, setTrackVisibility] = useState<TrackVisibility>("private");
+  const [readOnly, setReadOnly] = useState(false);
+  const [copying, setCopying] = useState(false);
   
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -553,6 +557,8 @@ useEffect(() => {
     setTrackId(null);
     setTrackLoading(false);
     setTrackLoadError("");
+    setReadOnly(false);
+    setTrackVisibility("private");
     return;
   }
 
@@ -578,11 +584,17 @@ useEffect(() => {
 
       const data = trackSnapshot.data();
 
-      if (data.ownerId !== currentUser.uid) {
+      const isOwner = data.ownerId === currentUser.uid;
+      const visibility: TrackVisibility =
+        data.visibility === "public" ? "public" : "private";
+
+      if (!isOwner && visibility !== "public") {
         setTrackLoadError("You do not have permission to open this track.");
         return;
       }
 
+      setReadOnly(!isOwner);
+      setTrackVisibility(visibility);
       setTrackId(trackSnapshot.id);
       setDesignName(data.name ?? "");
       setTrackLength(Number(data.trackLength) || 12);
@@ -2179,6 +2191,7 @@ function updateDragPreview(clientX: number, clientY: number) {
 }
 
 function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
+  if (readOnly) return;
   event.preventDefault();
   setSelectedPieceId(null);
   setDraggingPiece(piece);
@@ -2187,6 +2200,7 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
 }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
+    if (readOnly) return;
     event.stopPropagation();
     event.preventDefault();
     setSelectedPieceId(instanceId);
@@ -2199,7 +2213,7 @@ function startPaletteDrag(event: React.PointerEvent, piece: Piece) {
 }
 
 function rotateSelected(direction: -1 | 1) {
-  if (!selectedPieceId) return;
+  if (readOnly || !selectedPieceId) return;
 
   recordHistory();
 
@@ -2217,6 +2231,7 @@ function rotateSelected(direction: -1 | 1) {
 
 function changeSelectedLength(direction: -1 | 1) {
   if (
+    readOnly ||
     !selectedPieceId ||
     !selectedPiece ||
 selectedPiece.type === "yellow-marker" ||
@@ -2248,7 +2263,7 @@ setPlacedPieces((current) =>
   }
 
 function deleteSelected() {
-  if (!selectedPieceId) return;
+  if (readOnly || !selectedPieceId) return;
 
   recordHistory();
 
@@ -2259,7 +2274,7 @@ function deleteSelected() {
   }
 
 function undo() {
-  if (undoStack.length === 0) return;
+  if (readOnly || undoStack.length === 0) return;
 
   const previousState = undoStack[undoStack.length - 1];
 
@@ -2270,7 +2285,7 @@ function undo() {
 }
 
 function redo() {
-  if (redoStack.length === 0) return;
+  if (readOnly || redoStack.length === 0) return;
 
   const nextState = redoStack[redoStack.length - 1];
 
@@ -2278,6 +2293,39 @@ function redo() {
   setUndoStack((current) => [...current, placedPieces]);
   setPlacedPieces(nextState);
   setSelectedPieceId(null);
+}
+
+async function copyPublicTrack() {
+  if (!user || !readOnly || !trackId || copying) return;
+
+  setCopying(true);
+  setSaveMessage("");
+
+  try {
+    const copiedTrack = await addDoc(
+      collection(db, "trackDesigns"),
+      {
+        ownerId: user.uid,
+        ownerName: user.displayName || "",
+        ownerEmail: user.email || "",
+        name: `${designName.trim() || "Untitled Track"} (Copy)`,
+        trackLength: safeLength,
+        trackWidth: safeWidth,
+        rostrum,
+        trackSetId: selectedSetId,
+        placedPieces,
+        visibility: "private",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+    );
+
+    window.location.href = `/designer?track=${copiedTrack.id}`;
+  } catch (copyError) {
+    console.error(copyError);
+    setSaveMessage("Unable to copy this public track. Please try again.");
+    setCopying(false);
+  }
 }
 
 async function saveTrackDesign() {
@@ -2298,18 +2346,28 @@ async function saveTrackDesign() {
     return;
   }
 
+  if (readOnly) {
+    setSaveMessage(
+      "This is a public track and can only be viewed here. Make a copy to edit it."
+    );
+    return;
+  }
+
   setSaving(true);
   setSaveMessage("");
 
   try {
     const trackData = {
       ownerId: user.uid,
+      ownerName: user.displayName || "",
+      ownerEmail: user.email || "",
       name: trimmedName,
       trackLength: safeLength,
       trackWidth: safeWidth,
       rostrum,
       trackSetId: selectedSetId,
       placedPieces,
+      visibility: trackVisibility,
       updatedAt: serverTimestamp(),
     };
 
@@ -2486,34 +2544,57 @@ setSnapIndicator(null);
   </div>
 
   <div className="designer-toolbar-actions">
-    <input
-      className="design-name-input"
-      type="text"
-      placeholder="Name this track design"
-      value={designName}
-      onChange={(event) => {
-        setDesignName(event.target.value);
-        setSaveMessage("");
-      }}
-    />
+    {readOnly ? (
+      <>
+        <div className="public-track-badge" role="status">
+          Public track · View only
+        </div>
 
-    <button
-      className="save-design-button"
-      type="button"
-      style={{
-        height: "50px",
-        boxSizing: "border-box",
-      }}
-      onClick={saveTrackDesign}
-      disabled={saving}
-    >
-{saving
-  ? "Saving..."
-  : trackId
-    ? "Save Changes"
-    : "Save Track"}
-    </button>
-    
+        <button
+          type="button"
+          className="save-design-button"
+          onClick={copyPublicTrack}
+          disabled={copying}
+          style={{
+            height: "50px",
+            boxSizing: "border-box",
+          }}
+        >
+          {copying ? "Copying..." : "Make a Copy"}
+        </button>
+      </>
+    ) : (
+      <>
+        <input
+          className="design-name-input"
+          type="text"
+          placeholder="Name this track design"
+          value={designName}
+          onChange={(event) => {
+            setDesignName(event.target.value);
+            setSaveMessage("");
+          }}
+        />
+
+        <button
+          className="save-design-button"
+          type="button"
+          style={{
+            height: "50px",
+            boxSizing: "border-box",
+          }}
+          onClick={saveTrackDesign}
+          disabled={saving}
+        >
+          {saving
+            ? "Saving..."
+            : trackId
+              ? "Save Changes"
+              : "Save Track"}
+        </button>
+      </>
+    )}
+
     <button
       type="button"
       onClick={() =>
@@ -2593,6 +2674,7 @@ setSnapIndicator(null);
               Track length
               <div className="input-with-unit">
                 <input type="number" min="1" max="50" step="0.1" value={trackLength}
+                  disabled={readOnly}
                   onChange={(e) => setTrackLength(Number(e.target.value))} />
                 <span>m</span>
               </div>
@@ -2602,6 +2684,7 @@ setSnapIndicator(null);
               Track width
               <div className="input-with-unit">
                 <input type="number" min="1" max="50" step="0.1" value={trackWidth}
+                  disabled={readOnly}
                   onChange={(e) => setTrackWidth(Number(e.target.value))} />
                 <span>m</span>
               </div>
@@ -2613,12 +2696,37 @@ setSnapIndicator(null);
                 {(["top", "bottom", "left", "right"] as RostrumPosition[]).map((position) => (
                   <button type="button" key={position}
                     className={rostrum === position ? "active" : ""}
-                    onClick={() => setRostrum(position)}>
+                    onClick={() => setRostrum(position)}
+                    disabled={readOnly}>
                     {position}
                   </button>
                 ))}
               </div>
             </fieldset>
+            {!readOnly && (
+              <fieldset className="visibility-picker">
+                <legend>Who can view this track?</legend>
+                <div className="visibility-options">
+                  <button
+                    type="button"
+                    className={trackVisibility === "private" ? "active" : ""}
+                    onClick={() => setTrackVisibility("private")}
+                  >
+                    Private
+                  </button>
+                  <button
+                    type="button"
+                    className={trackVisibility === "public" ? "active" : ""}
+                    onClick={() => setTrackVisibility("public")}
+                  >
+                    Public
+                  </button>
+                </div>
+                <span className="visibility-help">
+                  Public tracks can be viewed by other signed-in users. Private tracks are only available to you.
+                </span>
+              </fieldset>
+            )}
           </div>
         </section>
       )}
@@ -2654,6 +2762,7 @@ setSnapIndicator(null);
               <label className="track-set-select">
                 Track set
                 <select value={selectedSetId}
+                  disabled={readOnly}
                   onChange={(e) => {
                     setSelectedSetId(e.target.value);
                     setSelectedPieceId(null);
@@ -2667,6 +2776,7 @@ setSnapIndicator(null);
               <div className="designer-piece-list">
                 {selectedSet?.pieces.map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
+                    disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
 <div className={`designer-piece-graphic ${piece.type}`}>
   {piece.type === "straight" && (
@@ -2960,7 +3070,7 @@ selectedPiece.type === "red-marker"
         type="button"
         className="history-button"
         onClick={undo}
-        disabled={undoStack.length === 0}
+        disabled={readOnly || undoStack.length === 0}
         title="Undo last change"
       >
         ↶ <span>Undo</span>
@@ -2970,7 +3080,7 @@ selectedPiece.type === "red-marker"
         type="button"
         className="history-button"
         onClick={redo}
-        disabled={redoStack.length === 0}
+        disabled={readOnly || redoStack.length === 0}
         title="Redo last undone change"
       >
         ↷ <span>Redo</span>
@@ -2994,7 +3104,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => changeSelectedLength(-1)}
-        disabled={!selectedPiece || atSmallestLength}
+        disabled={readOnly || !selectedPiece || atSmallestLength}
         title="Use the next shorter available piece"
       >
         − <span>Length</span>
@@ -3003,7 +3113,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => changeSelectedLength(1)}
-        disabled={!selectedPiece || atLargestLength}
+        disabled={readOnly || !selectedPiece || atLargestLength}
         title="Use the next longer available piece"
       >
         + <span>Length</span>
@@ -3014,7 +3124,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => rotateSelected(-1)}
-        disabled={!selectedPiece}
+        disabled={readOnly || !selectedPiece}
         title="Rotate anti-clockwise 45 degrees"
       >
         ↺ <span>45°</span>
@@ -3023,7 +3133,7 @@ selectedPiece.type === "red-marker"
       <button
         type="button"
         onClick={() => rotateSelected(1)}
-        disabled={!selectedPiece}
+        disabled={readOnly || !selectedPiece}
         title="Rotate clockwise 45 degrees"
       >
         ↻ <span>45°</span>
@@ -3034,7 +3144,7 @@ selectedPiece.type === "red-marker"
       type="button"
       className="delete-piece-button"
       onClick={deleteSelected}
-      disabled={!selectedPiece}
+      disabled={readOnly || !selectedPiece}
       title="Delete selected piece"
     >
       🗑 <span>Delete</span>
