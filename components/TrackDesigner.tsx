@@ -458,6 +458,7 @@ export default function TrackDesigner() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
   const [selectedSetId, setSelectedSetId] = useState("");
+  const [resolvedTrackSet, setResolvedTrackSet] = useState<TrackSet | null>(null);
   const [trackLength, setTrackLength] = useState(12);
   const [trackWidth, setTrackWidth] = useState(8);
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
@@ -622,6 +623,8 @@ useEffect(() => {
       const referencedTrackSetId =
         typeof data.trackSetId === "string" ? data.trackSetId : "";
 
+      setResolvedTrackSet(null);
+
       if (referencedTrackSetId) {
         setSelectedSetId(referencedTrackSetId);
 
@@ -632,31 +635,48 @@ useEffect(() => {
 
           if (trackSetSnapshot.exists()) {
             const trackSetData = trackSetSnapshot.data();
+            const rawPieces = Array.isArray(trackSetData.pieces)
+              ? trackSetData.pieces
+              : [];
 
-            if (trackSetData.ownerId === currentUser.uid) {
-              const referencedTrackSet: TrackSet = {
-                id: trackSetSnapshot.id,
-                name: trackSetData.name ?? "Unnamed track set",
-                ownerId: trackSetData.ownerId,
-                pieces: Array.isArray(trackSetData.pieces)
-                  ? trackSetData.pieces
-                  : [],
-              };
+            const referencedTrackSet: TrackSet = {
+              id: trackSetSnapshot.id,
+              name: typeof trackSetData.name === "string"
+                ? trackSetData.name
+                : "Unnamed track set",
+              ownerId: typeof trackSetData.ownerId === "string"
+                ? trackSetData.ownerId
+                : currentUser.uid,
+              pieces: rawPieces
+                .map((piece: any) => ({
+                  id: typeof piece?.id === "string" ? piece.id : crypto.randomUUID(),
+                  type: piece?.type,
+                  length: Number(piece?.length) || 0,
+                }))
+                .filter(
+                  (piece: Piece) =>
+                    piece.type === "straight" ||
+                    piece.type === "oval" ||
+                    piece.type === "yellow-marker" ||
+                    piece.type === "red-marker"
+                ),
+            };
 
-              setTrackSets((current) => {
-                const exists = current.some(
-                  (set) => set.id === referencedTrackSet.id
-                );
+            setResolvedTrackSet(referencedTrackSet);
 
-                return exists
-                  ? current.map((set) =>
-                      set.id === referencedTrackSet.id
-                        ? { ...set, ...referencedTrackSet }
-                        : set
-                    )
-                  : [...current, referencedTrackSet];
-              });
-            }
+            setTrackSets((current) => {
+              const exists = current.some(
+                (set) => set.id === referencedTrackSet.id
+              );
+
+              return exists
+                ? current.map((set) =>
+                    set.id === referencedTrackSet.id
+                      ? referencedTrackSet
+                      : set
+                  )
+                : [...current, referencedTrackSet];
+            });
           }
         } catch (trackSetError) {
           console.error("Unable to load the track set for this track:", trackSetError);
@@ -694,8 +714,10 @@ useEffect(() => {
 }, [user]);
 
   const selectedSet = useMemo(
-    () => trackSets.find((set) => set.id === selectedSetId),
-    [trackSets, selectedSetId]
+    () =>
+      trackSets.find((set) => set.id === selectedSetId) ??
+      (resolvedTrackSet?.id === selectedSetId ? resolvedTrackSet : null),
+    [trackSets, selectedSetId, resolvedTrackSet]
   );
 
   const selectedPiece = useMemo(
@@ -3076,6 +3098,12 @@ setSnapIndicator(null);
                     {position}
                   </button>
                 ))}
+
+                {selectedSet && selectedSet.pieces.length === 0 && (
+                  <p className="designer-note">
+                    This track set contains no usable track pieces. Edit the track set and add pieces before designing this track.
+                  </p>
+                )}
               </div>
             </fieldset>
             {!readOnly && (
@@ -3149,7 +3177,7 @@ setSnapIndicator(null);
               </label>
 
               <div className="designer-piece-list">
-                {selectedSet?.pieces.map((piece) => (
+                {(selectedSet?.pieces ?? []).map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>
