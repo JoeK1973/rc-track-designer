@@ -254,7 +254,7 @@ export default function TrackSetManager() {
   }
 
   function updatePieceQuantity(id: string, value: string) {
-    if (!/^\\d*$/.test(value)) return;
+    if (!/^\d*$/.test(value)) return;
 
     const parsed = value === "" ? 0 : Number(value);
     if (!Number.isInteger(parsed) || parsed < 0) return;
