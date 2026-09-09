@@ -7,6 +7,7 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
+  updateDoc,
   query,
   serverTimestamp,
   where,
@@ -18,33 +19,40 @@ import { formatLength, normaliseLength } from "@/lib/formatLength";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval" | "yellow-marker" | "red-marker";
+  type: "straight" | "oval";
   length: number;
 };
+
+type TrackVisibility = "private" | "public";
 
 type TrackSet = {
   id: string;
   name: string;
+  description?: string;
   pieces: TrackPiece[];
   ownerId: string;
+  visibility?: TrackVisibility;
   createdAt?: { seconds?: number } | null;
 };
 
 export default function TrackSetManager() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
+  const [publicTrackSets, setPublicTrackSets] = useState<TrackSet[]>([]);
   const [name, setName] = useState("");
-  const [pieceType, setPieceType] = useState<
-  "straight" | "oval" | "yellow-marker" | "red-marker"
->("straight");
+  const [description, setDescription] = useState("");
+  const [editingTrackSetId, setEditingTrackSetId] = useState<string | null>(null);
+  const [pieceType, setPieceType] = useState<"straight" | "oval">("straight");
   const [length, setLength] = useState("");
   const [pieces, setPieces] = useState<TrackPiece[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [visibility, setVisibility] = useState<TrackVisibility>("private");
 
   useEffect(() => {
     let unsubscribeSets: (() => void) | undefined;
+    let unsubscribePublicSets: (() => void) | undefined;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -54,8 +62,14 @@ export default function TrackSetManager() {
         unsubscribeSets = undefined;
       }
 
+      if (unsubscribePublicSets) {
+        unsubscribePublicSets();
+        unsubscribePublicSets = undefined;
+      }
+
       if (!currentUser) {
         setTrackSets([]);
+        setPublicTrackSets([]);
         setLoading(false);
         return;
       }
@@ -90,47 +104,96 @@ export default function TrackSetManager() {
           setLoading(false);
         }
       );
+
+      const publicTrackSetsQuery = query(
+        collection(db, "trackSets"),
+        where("visibility", "==", "public")
+      );
+
+      unsubscribePublicSets = onSnapshot(
+        publicTrackSetsQuery,
+        (snapshot) => {
+          const sets = snapshot.docs
+            .map((item) => ({
+              id: item.id,
+              ...(item.data() as Omit<TrackSet, "id">),
+            }))
+            .filter((set) => set.ownerId !== currentUser.uid);
+
+          sets.sort((a, b) => {
+            const aTime = a.createdAt?.seconds ?? 0;
+            const bTime = b.createdAt?.seconds ?? 0;
+            return bTime - aTime;
+          });
+
+          setPublicTrackSets(sets);
+        },
+        (error) => {
+          console.error("Public track set loading error:", error);
+        }
+      );
     });
 
     return () => {
       unsubscribeAuth();
       if (unsubscribeSets) unsubscribeSets();
+      if (unsubscribePublicSets) unsubscribePublicSets();
     };
   }, []);
 
-function addPiece() {
-  const markerPiece =
-    pieceType === "yellow-marker" || pieceType === "red-marker";
+  function addPiece() {
+    const value = normaliseLength(length);
 
-  const value = markerPiece ? 0.3 : normaliseLength(length);
+    if (!value) {
+      setMessage("Enter a valid track length greater than zero.");
+      return;
+    }
 
-  if (!value) {
-    setMessage("Enter a valid track length greater than zero.");
-    return;
+    setPieces((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        type: pieceType,
+        length: value,
+      },
+    ]);
+
+    setLength("");
+    setMessage("");
   }
-
-  setPieces((current) => [
-    ...current,
-    {
-      id: crypto.randomUUID(),
-      type: pieceType,
-      length: value,
-    },
-  ]);
-
-  setLength("");
-  setMessage("");
-}
 
   function removePiece(id: string) {
     setPieces((current) => current.filter((piece) => piece.id !== id));
+  }
+
+  function resetEditor() {
+    setEditingTrackSetId(null);
+    setName("");
+    setDescription("");
+    setPieces([]);
+    setPieceType("straight");
+    setLength("");
+    setVisibility("private");
+    setMessage("");
+  }
+
+  function beginEditTrackSet(trackSet: TrackSet) {
+    setEditingTrackSetId(trackSet.id);
+    setName(trackSet.name);
+    setDescription(trackSet.description ?? "");
+    setPieces(trackSet.pieces.map((piece) => ({ ...piece })));
+    setPieceType("straight");
+    setLength("");
+    setVisibility(trackSet.visibility ?? "private");
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function saveTrackSet(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!user) {
-      setMessage("Please log in before creating a track set.");
+      setMessage("Please log in before managing a track set.");
       return;
     }
 
@@ -148,24 +211,38 @@ function addPiece() {
     setMessage("");
 
     try {
-      await addDoc(collection(db, "trackSets"), {
+      const trackSetData = {
         name: name.trim(),
+        description: description.trim(),
         ownerId: user.uid,
         pieces: pieces.map(({ id, type, length }) => ({ id, type, length })),
-        createdAt: serverTimestamp(),
-      });
+        visibility,
+      };
 
+      if (editingTrackSetId) {
+        await updateDoc(doc(db, "trackSets", editingTrackSetId), trackSetData);
+        setMessage(`"${name.trim()}" updated.`);
+      } else {
+        await addDoc(collection(db, "trackSets"), {
+          ...trackSetData,
+          createdAt: serverTimestamp(),
+        });
+        setMessage("Track set saved.");
+      }
+
+      setEditingTrackSetId(null);
       setName("");
+      setDescription("");
       setPieces([]);
       setPieceType("straight");
       setLength("");
-      setMessage("Track set saved.");
+      setVisibility("private");
     } catch (error) {
       console.error(error);
       setMessage(
         error instanceof Error
-          ? `Unable to save the track set: ${error.message}`
-          : "Unable to save the track set. Please try again."
+          ? `Unable to ${editingTrackSetId ? "update" : "save"} the track set: ${error.message}`
+          : `Unable to ${editingTrackSetId ? "update" : "save"} the track set. Please try again.`
       );
     } finally {
       setSaving(false);
@@ -187,6 +264,59 @@ function addPiece() {
     }
   }
 
+
+  async function changeTrackSetVisibility(
+    trackSet: TrackSet,
+    nextVisibility: TrackVisibility
+  ) {
+    if ((trackSet.visibility ?? "private") === nextVisibility) return;
+
+    try {
+      await updateDoc(doc(db, "trackSets", trackSet.id), {
+        visibility: nextVisibility,
+      });
+      setMessage(
+        nextVisibility === "public"
+          ? `"${trackSet.name}" is now public.`
+          : `"${trackSet.name}" is now private.`
+      );
+    } catch (error) {
+      console.error(error);
+      setMessage(
+        error instanceof Error
+          ? `Unable to change visibility: ${error.message}`
+          : "Unable to change track set visibility."
+      );
+    }
+  }
+
+  async function copyPublicTrackSet(trackSet: TrackSet) {
+    if (!user) return;
+
+    try {
+      await addDoc(collection(db, "trackSets"), {
+        name: `${trackSet.name} (Copy)`,
+        ownerId: user.uid,
+        pieces: trackSet.pieces.map((piece) => ({
+          id: crypto.randomUUID(),
+          type: piece.type,
+          length: piece.length,
+        })),
+        visibility: "private",
+        createdAt: serverTimestamp(),
+      });
+
+      setMessage(`Copied "${trackSet.name}" to your track sets.`);
+    } catch (error) {
+      console.error(error);
+      setMessage(
+        error instanceof Error
+          ? `Unable to copy the track set: ${error.message}`
+          : "Unable to copy the track set."
+      );
+    }
+  }
+
   if (!loading && !user) {
     return (
       <div className="track-sets-login">
@@ -201,7 +331,7 @@ function addPiece() {
       <section className="track-set-editor">
         <div>
           <p className="eyebrow">TRACK PIECE INVENTORY</p>
-          <h2>Create a track set</h2>
+          <h2>{editingTrackSetId ? "Edit track set" : "Create a track set"}</h2>
           <p className="section-intro">
             Save the physical pieces available at a club, such as “Frome RCCC Track Set”.
           </p>
@@ -218,44 +348,62 @@ function addPiece() {
             />
           </label>
 
+          <label>
+            Description
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="e.g. Main carpet track set used for club meetings"
+              maxLength={240}
+              rows={3}
+            />
+          </label>
+
+          <fieldset className="track-set-visibility-picker">
+            <legend>Who can view this track set?</legend>
+            <div className="track-set-visibility-options">
+              <button
+                type="button"
+                className={visibility === "private" ? "active" : ""}
+                onClick={() => setVisibility("private")}
+              >
+                Private
+              </button>
+              <button
+                type="button"
+                className={visibility === "public" ? "active" : ""}
+                onClick={() => setVisibility("public")}
+              >
+                Public
+              </button>
+            </div>
+            <span className="track-set-visibility-help">
+              Public track sets can be viewed and copied by other signed-in users.
+              Private track sets are only available to you.
+            </span>
+          </fieldset>
+
           <div className="piece-entry">
             <label>
               Track piece type
               <select
-  value={pieceType}
-  onChange={(event) =>
-    setPieceType(
-      event.target.value as
-        | "straight"
-        | "oval"
-        | "yellow-marker"
-        | "red-marker"
-    )
-  }
->
-  <option value="straight">Straight line</option>
-  <option value="oval">Straight line with oval end</option>
-  <option value="yellow-marker">Yellow marker</option>
-  <option value="red-marker">Red marker</option>
-</select>
+                value={pieceType}
+                onChange={(event) => setPieceType(event.target.value as "straight" | "oval")}
+              >
+                <option value="straight">Straight line</option>
+                <option value="oval">Straight line with oval end</option>
+              </select>
             </label>
 
-{pieceType === "yellow-marker" || pieceType === "red-marker" ? (
-  <label>
-    Marker size
-    <input value="30 cm" disabled />
-  </label>
-) : (
-  <label>
-    Length in metres
-    <input
-      value={length}
-      onChange={(event) => setLength(event.target.value)}
-      placeholder="e.g. 0.825 or 1.5"
-      inputMode="decimal"
-    />
-  </label>
-)}
+            <label>
+              Length in metres
+              <input
+                value={length}
+                onChange={(event) => setLength(event.target.value)}
+                placeholder="e.g. 0.825 or 1.5"
+                inputMode="decimal"
+              />
+            </label>
 
             <button type="button" className="secondary-button add-piece-button" onClick={addPiece}>
               Add piece
@@ -266,27 +414,11 @@ function addPiece() {
             <div className="piece-list">
               {pieces.map((piece) => (
                 <div className="piece-row" key={piece.id}>
-<span className={`piece-symbol ${piece.type}`}>
-  {piece.type === "straight"
-    ? "━"
-    : piece.type === "oval"
-    ? "━◯"
-    : piece.type === "yellow-marker"
-    ? "●"
-    : "●"}
-</span>
-
-<span>
-  {piece.type === "straight"
-    ? "Straight"
-    : piece.type === "oval"
-    ? "Oval end"
-    : piece.type === "yellow-marker"
-    ? "Yellow marker"
-    : "Red marker"}
-</span>
-
-<strong>{formatLength(piece.length)}</strong>
+                  <span className={`piece-symbol ${piece.type}`}>
+                    {piece.type === "straight" ? "━" : "━◯"}
+                  </span>
+                  <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
+                  <strong>{formatLength(piece.length)}</strong>
                   <button type="button" onClick={() => removePiece(piece.id)} aria-label="Remove piece">×</button>
                 </div>
               ))}
@@ -295,9 +427,22 @@ function addPiece() {
 
           {message && <p className="track-set-message">{message}</p>}
 
-          <button className="primary-button" disabled={saving}>
-            {saving ? "Saving..." : "Save track set"}
-          </button>
+          <div className="track-set-form-actions">
+            <button className="primary-button" disabled={saving}>
+              {saving
+                ? editingTrackSetId
+                  ? "Updating..."
+                  : "Saving..."
+                : editingTrackSetId
+                  ? "Update track set"
+                  : "Save track set"}
+            </button>
+            {editingTrackSetId && (
+              <button type="button" className="secondary-button" onClick={resetEditor} disabled={saving}>
+                Cancel edit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
@@ -320,32 +465,85 @@ function addPiece() {
                   <div>
                     <h3>{trackSet.name}</h3>
                     <p>{trackSet.pieces.length} piece{trackSet.pieces.length === 1 ? "" : "s"}</p>
+                    {trackSet.description && <p>{trackSet.description}</p>}
                   </div>
-                  <button onClick={() => deleteTrackSet(trackSet.id)}>Delete</button>
+                  <div className="track-set-card-actions">
+                    <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
+                      Edit
+                    </button>
+                    <span className="track-set-visibility-badge">
+                      {trackSet.visibility === "public" ? "Public" : "Private"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        changeTrackSetVisibility(
+                          trackSet,
+                          trackSet.visibility === "public" ? "private" : "public"
+                        )
+                      }
+                    >
+                      Make {trackSet.visibility === "public" ? "private" : "public"}
+                    </button>
+                    <button type="button" onClick={() => deleteTrackSet(trackSet.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
 
                 <div className="saved-piece-list">
                   {trackSet.pieces.map((piece) => (
                     <div key={piece.id}>
-<span className={`piece-symbol ${piece.type}`}>
-  {piece.type === "straight"
-    ? "━"
-    : piece.type === "oval"
-    ? "━◯"
-    : "●"}
-</span>
+                      <span>{piece.type === "straight" ? "━" : "━◯"}</span>
+                      <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
+                      <strong>{formatLength(piece.length)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
-<span>
-  {piece.type === "straight"
-    ? "Straight"
-    : piece.type === "oval"
-    ? "Oval end"
-    : piece.type === "yellow-marker"
-    ? "Yellow marker"
-    : "Red marker"}
-</span>
+      <section className="saved-track-sets public-track-sets">
+        <p className="eyebrow">PUBLIC TRACK SETS</p>
+        <h2>Track sets shared by other users</h2>
+        <p className="section-intro">
+          Public track sets can be viewed and copied into your own inventory.
+        </p>
 
-<strong>{formatLength(piece.length)}</strong>
+        {publicTrackSets.length === 0 ? (
+          <div className="empty-track-sets">
+            <p>No public track sets are available yet.</p>
+            <span>When another user shares a track set, it will appear here.</span>
+          </div>
+        ) : (
+          <div className="track-set-cards">
+            {publicTrackSets.map((trackSet) => (
+              <article className="track-set-card" key={trackSet.id}>
+                <div className="track-set-card-heading">
+                  <div>
+                    <h3>{trackSet.name}</h3>
+                    <p>{trackSet.pieces.length} piece{trackSet.pieces.length === 1 ? "" : "s"}</p>
+                  </div>
+                  <div className="track-set-card-actions">
+                    <span className="track-set-visibility-badge public">Public</span>
+                    <button
+                      type="button"
+                      onClick={() => copyPublicTrackSet(trackSet)}
+                    >
+                      Copy to my track sets
+                    </button>
+                  </div>
+                </div>
+
+                <div className="saved-piece-list">
+                  {trackSet.pieces.map((piece) => (
+                    <div key={piece.id}>
+                      <span>{piece.type === "straight" ? "━" : "━◯"}</span>
+                      <span>{piece.type === "straight" ? "Straight" : "Oval end"}</span>
+                      <strong>{formatLength(piece.length)}</strong>
                     </div>
                   ))}
                 </div>
