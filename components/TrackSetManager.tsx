@@ -219,7 +219,6 @@ export default function TrackSetManager() {
         (piece) =>
           inventoryPieceKey(piece) ===
           inventoryPieceKey({
-            id: "",
             type: pieceType,
             length: pieceLength,
           })
