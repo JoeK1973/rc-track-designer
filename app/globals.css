@@ -3474,6 +3474,39 @@
   background: #f5f7f8;
 }
 
+/* Duplicate uses the same neutral CAD-tool treatment as Lock/Measure */
+.cad-tool-group .duplicate-piece-button,
+.inspector-actions .duplicate-piece-button {
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(23, 33, 43, .22);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--dark);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cad-tool-group .duplicate-piece-button:hover:not(:disabled),
+.inspector-actions .duplicate-piece-button:hover:not(:disabled) {
+  background: #f4f6f8;
+  border-color: var(--dark);
+}
+
+.cad-tool-group .duplicate-piece-button:disabled,
+.inspector-actions .duplicate-piece-button:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+  background: #f1f2f3;
+}
+
+.cad-tool-group .duplicate-piece-button span,
+.inspector-actions .duplicate-piece-button span {
+  font-size: 13px;
+  margin-left: 3px;
+}
+
 .cad-tool-group button:disabled {
   opacity: .42;
   cursor: not-allowed;
