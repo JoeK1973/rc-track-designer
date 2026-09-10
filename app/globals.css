@@ -3266,34 +3266,70 @@
   color: #5f4d00;
 }
 
-/* ==========================================================================\n   U1–U5 — CAD-STYLE TRACK EDITOR UI\n   ========================================================================== */
+/* ===== U1-U5 CAD UI — FINAL DESKTOP EDITOR LAYOUT ===== */
+
+.designer-page {
+  width: min(1600px, calc(100% - 48px));
+  max-width: 1600px;
+  padding: 34px 0 60px;
+}
 
 .designer-workspace {
-  grid-template-columns: 260px minmax(0, 1fr) 250px;
-  gap: 12px;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 270px minmax(620px, 1fr) 270px;
+  gap: 16px;
+  align-items: start;
 }
 
 .track-pieces-panel,
 .track-canvas-section,
-.designer-inspector {
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(23, 33, 43, 0.035);
+.track-inspector {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgba(23, 33, 43, 0.035);
 }
 
 .track-pieces-panel {
-  padding: 16px;
+  min-height: 0;
+  align-self: stretch;
+  margin-bottom: 64px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   position: sticky;
-  top: 12px;
-  max-height: calc(100vh - 92px);
-  overflow: auto;
+  top: 18px;
+  overflow: hidden;
 }
 
-.track-pieces-panel h2,
-.track-canvas-section h2 {
-  font-size: 21px;
-  letter-spacing: -0.02em;
+.track-pieces-panel > .designer-piece-list {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 3px;
+}
+
+.track-pieces-panel .designer-piece-card {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 64px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.track-pieces-panel .designer-piece-card > div:last-child {
+  min-width: 0;
+}
+
+.track-pieces-panel .designer-piece-card strong,
+.track-pieces-panel .designer-piece-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-pieces-panel .designer-phase-note {
+  flex: 0 0 auto;
 }
 
 .track-canvas-section {
@@ -3301,462 +3337,359 @@
 }
 
 .canvas-heading {
-  margin: 0;
-  padding: 4px 4px 12px;
-  align-items: center;
+  margin: 2px 2px 12px;
 }
 
 .canvas-heading h2 {
-  margin: 0;
-}
-
-.canvas-heading p {
-  margin-top: 4px;
-}
-
-.placed-count {
-  border: 1px solid var(--border);
-  background: #f4f6f8;
-  padding: 6px 9px;
-}
-
-/* U3 — compact, stable validation area */
-.track-validation {
-  min-height: 58px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  display: grid;
-  grid-template-columns: 30px minmax(150px, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-}
-
-.validation-summary-icon {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid currentColor;
-  font-weight: 900;
-}
-
-.track-validation.warning .validation-summary-icon {
-  color: #c23b2b;
-}
-
-.track-validation.valid .validation-summary-icon {
-  color: #287a45;
-}
-
-.validation-summary-main {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.validation-summary-main strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.validation-summary-main span {
-  font-size: 12px;
-}
-
-.validation-summary-items {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.validation-summary-item {
-  min-height: 30px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #fff;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-button.validation-summary-item {
-  cursor: pointer;
-}
-
-button.validation-summary-item:disabled {
-  cursor: default;
-}
-
-.validation-summary-item.ok span {
-  color: #287a45;
-  opacity: 0.55;
-}
-
-.validation-summary-item.has-issue {
-  border-color: rgba(228, 80, 59, 0.3);
-  color: #9f2f20;
-  background: #fff8f6;
-}
-
-/* U2 — picking list behaves like a collapsible CAD information panel */
-.track-canvas-section > div[style] {
-  border: 1px solid var(--border) !important;
-  border-radius: 9px !important;
-  background: #f8fafb !important;
-  padding: 0 !important;
-  overflow: hidden;
-}
-
-.track-canvas-section > div[style] > button {
-  min-height: 42px;
-  padding: 0 12px !important;
-  margin: 0 !important;
-  background: #f4f6f8 !important;
-  border-bottom: 1px solid var(--border) !important;
-}
-
-.track-canvas-section > div[style] > button strong {
-  font-size: 13px;
-  letter-spacing: 0.01em;
-}
-
-.track-canvas-section > div[style] > div {
-  padding: 10px 12px;
-}
-
-/* Editing toolbar — grouped like a desktop CAD ribbon/palette */
-.piece-controls {
-  display: grid;
-  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2.2fr);
-  align-items: stretch;
-  gap: 12px;
-  margin: 0 0 10px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: #f4f6f8;
-}
-
-.piece-controls-info {
-  min-width: 0;
-  justify-content: center;
-  padding: 4px 8px;
-  border-right: 1px solid var(--border);
-}
-
-.piece-controls-info strong {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.piece-controls-info span {
-  font-size: 11px;
-}
-
-.multi-selection-status {
-  color: var(--accent) !important;
-  font-weight: 800;
-}
-
-.piece-edit-toolbar {
-  min-width: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  overflow-x: auto;
-}
-
-.tool-group {
-  display: grid;
-  gap: 4px;
-  min-width: max-content;
-  padding: 0 8px;
-  border-left: 1px solid rgba(35, 47, 58, 0.10);
-}
-
-.tool-group:first-child {
-  border-left: 0;
-}
-
-.tool-group-label {
-  padding-left: 2px;
-  color: #6b7780 !important;
-  font-size: 9px !important;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.tool-group-buttons {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.history-buttons {
-  padding-right: 0;
-  border-right: 0;
-}
-
-.history-button,
-.measure-button,
-.rotation-buttons button,
-.length-buttons button,
-.duplicate-piece-button,
-.lock-piece-button,
-.delete-piece-button {
-  min-width: 0;
-  height: 36px;
-  border: 1px solid #cfd6dc;
-  border-radius: 7px;
-  background: #fff;
-  color: var(--dark);
-  padding: 0 10px;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 1px 1px rgba(23, 33, 43, 0.03);
-  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
-}
-
-.history-button:hover:not(:disabled),
-.measure-button:hover:not(:disabled),
-.rotation-buttons button:hover:not(:disabled),
-.length-buttons button:hover:not(:disabled),
-.duplicate-piece-button:hover:not(:disabled),
-.lock-piece-button:hover:not(:disabled) {
-  background: #f5f7f8;
-  border-color: #aeb8c0;
-  transform: translateY(-1px);
-}
-
-.measure-button.active {
-  background: var(--dark);
-  border-color: var(--dark);
-  color: #fff;
-}
-
-.delete-piece-button {
-  color: #b52f22;
-  border-color: #e7c1bd;
-}
-
-.delete-piece-button:hover:not(:disabled) {
-  background: #fff5f3;
-  border-color: #d98c84;
-  color: #a52519;
-}
-
-.history-button:disabled,
-.measure-button:disabled,
-.rotation-buttons button:disabled,
-.length-buttons button:disabled,
-.duplicate-piece-button:disabled,
-.lock-piece-button:disabled,
-.delete-piece-button:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.length-buttons,
-.rotation-buttons {
-  display: flex;
-  gap: 5px;
-}
-
-.duplicate-piece-button {
-  /* U1: deliberate styling while remaining part of the same button family */
-  background: #fff;
-}
-
-/* U4 — clearer locked-piece treatment */
-.placed-piece.locked {
-  cursor: not-allowed;
-  filter: saturate(0.72);
-}
-
-.placed-piece.locked .placed-line,
-.placed-piece.locked .placed-oval {
-  opacity: 0.62;
-  box-shadow: none;
-}
-
-.placed-piece.locked.selected .placed-line,
-.placed-piece.locked.selected .placed-oval {
-  box-shadow: 0 0 0 2px rgba(23, 33, 43, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-.piece-lock-indicator {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid #b7c0c7;
-  font-size: 11px;
-  box-shadow: 0 1px 3px rgba(23, 33, 43, 0.18);
-}
-
-/* CAD-style canvas treatment */
-.canvas-scroll {
-  padding: 30px 30px 38px 44px;
-  border: 1px solid #e0e5e8;
-  background: #edf1f3;
-  border-radius: 9px;
-}
-
-.track-canvas {
-  box-shadow: 0 4px 12px rgba(23, 33, 43, 0.08);
-}
-
-/* Inspector */
-.designer-inspector {
-  min-width: 0;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  position: sticky;
-  top: 12px;
-  align-self: start;
-}
-
-.inspector-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 14px;
-}
-
-.inspector-eyebrow {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-}
-
-.inspector-heading h3 {
-  margin: 0;
-  font-size: 18px;
+  font-size: 21px;
   letter-spacing: -0.02em;
 }
 
-.inspector-piece-card {
+/* CAD-style validation summary */
+.track-validation {
+  min-height: 54px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(180px, auto) 1fr;
+  align-items: center;
+  gap: 2px 14px;
+  border: 1px solid #cfe5d6;
+  background: #f7fcf8;
+}
+
+.track-validation.warning {
+  border-color: #f0c9c2;
+  background: #fff9f7;
+}
+
+.track-validation strong {
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.track-validation strong::first-letter {
+  font-size: 18px;
+}
+
+.track-validation > span {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.track-validation > small {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.validation-action {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* CAD editing toolbar */
+.cad-piece-toolbar {
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #f7f9fa;
+}
+
+.cad-selection-summary {
+  min-width: 0;
+  padding: 8px 10px;
+  border-right: 1px solid var(--border);
+  justify-content: center;
+}
+
+.cad-selection-summary strong,
+.cad-selection-summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-tool-groups {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(245px, 1.05fr) minmax(390px, 1.65fr) minmax(105px, .5fr) minmax(95px, .45fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.cad-tool-group {
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #dfe4e8;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cad-tool-group-label {
+  display: block;
+  margin: 0 4px 4px;
+  color: #687582;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.cad-tool-group-buttons {
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cad-tool-group button {
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d6dde2;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cad-tool-group button:hover:not(:disabled) {
+  border-color: #9ba7b0;
+  background: #f5f7f8;
+}
+
+.cad-tool-group button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.cad-tool-group-edit .cad-tool-group-buttons > button {
+  flex: 1 1 0;
+}
+
+.cad-tool-group-transform .cad-tool-group-buttons {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(130px, 1fr) minmax(105px, .8fr);
+}
+
+.cad-tool-group-transform .length-buttons,
+.cad-tool-group-transform .rotation-buttons {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+
+.cad-tool-group-transform .length-buttons button,
+.cad-tool-group-transform .rotation-buttons button,
+.cad-tool-group-transform .duplicate-piece-button {
+  width: 100%;
+}
+
+.cad-tool-group-measure .cad-tool-group-buttons button,
+.cad-tool-group-lock .cad-tool-group-buttons button {
+  width: 100%;
+}
+
+.cad-tool-group .delete-piece-button {
+  color: #b4322d;
+  border-color: #efcbc7;
+  background: #fffafa;
+}
+
+.cad-tool-group .delete-piece-button:hover:not(:disabled) {
+  color: #9f2f20;
+  border-color: #dfaaa4;
+  background: #fff4f2;
+}
+
+/* Canvas */
+.canvas-scroll {
+  padding: 30px 30px 38px 42px;
+  border-radius: 11px;
+  background: #eef1f3;
+}
+
+.track-canvas {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  box-shadow: 0 4px 14px rgba(23, 33, 43, .07);
+}
+
+/* Inspector */
+.track-inspector {
+  min-height: 650px;
+  padding: 18px;
+  position: sticky;
+  top: 18px;
+}
+
+.track-inspector-eyebrow {
+  color: #687582;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.track-inspector h2 {
+  margin: 4px 0 16px;
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+
+.inspector-piece-preview {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 12px;
   align-items: center;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #f7f9fa;
+  background: #fbfcfd;
 }
 
-.inspector-piece-symbol {
-  height: 42px;
-  display: grid;
-  place-items: center;
-  color: var(--dark);
-  font-size: 16px;
-  white-space: nowrap;
-}
-
-.inspector-piece-symbol.yellow-marker {
-  color: #d7a400;
-  font-size: 34px;
-}
-
-.inspector-piece-symbol.red-marker {
-  color: #e54b38;
-  font-size: 34px;
-}
-
-.inspector-piece-card > div:last-child {
+.inspector-piece-preview > div:last-child {
   display: grid;
   gap: 3px;
-  min-width: 0;
 }
 
-.inspector-piece-card strong {
+.inspector-piece-preview strong {
   font-size: 13px;
 }
 
-.inspector-piece-card span {
+.inspector-piece-preview span {
   color: var(--muted);
   font-size: 12px;
 }
 
-.inspector-fields {
-  display: grid;
-  gap: 8px;
-  margin-top: 14px;
+.inspector-piece-graphic {
+  position: relative;
+  height: 38px;
+  display: flex;
+  align-items: center;
 }
 
-.inspector-fields label {
+.inspector-piece-graphic .piece-line {
+  width: 100%;
+}
+
+.inspector-piece-graphic .piece-oval {
+  position: absolute;
+  right: -1px;
+  width: 17px;
+  height: 25px;
+  border: 2px solid var(--dark);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.inspector-marker {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.inspector-marker.yellow-marker {
+  background: #f2c94c;
+  border: 2px solid #d8a900;
+}
+
+.inspector-marker.red-marker {
+  background: #e4503b;
+  border: 2px solid #c93427;
+}
+
+.inspector-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.inspector-section:last-child {
+  border-bottom: 0;
+}
+
+.inspector-section h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #687582;
+}
+
+.inspector-field {
   display: grid;
-  grid-template-columns: 1fr 110px;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
   align-items: center;
-  gap: 10px;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.inspector-field:last-child {
+  margin-bottom: 0;
+}
+
+.inspector-field > span:first-child {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
 }
 
 .inspector-value {
-  min-height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 0 8px;
+  min-width: 82px;
+  padding: 7px 9px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 7px;
   background: #fff;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.inspector-value span {
-  color: var(--muted);
+  text-align: right;
   font-weight: 700;
 }
 
-.inspector-divider {
-  height: 1px;
-  margin: 16px 0;
-  background: var(--border);
+.inspector-appearance {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.inspector-section-title {
-  margin-bottom: 8px;
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.inspector-colour-swatch {
+  width: 25px;
+  height: 25px;
+  border-radius: 5px;
+  background: var(--dark);
 }
 
 .inspector-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 8px;
+}
+
+.inspector-actions button {
+  width: 100%;
+  min-height: 38px;
 }
 
 .inspector-actions .lock-piece-button {
@@ -3764,24 +3697,27 @@ button.validation-summary-item:disabled {
 }
 
 .inspector-empty {
-  min-height: 240px;
-  display: grid;
-  align-content: center;
-  justify-items: center;
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
   text-align: center;
-  padding: 20px 10px;
   color: var(--muted);
 }
 
-.inspector-empty > span {
-  width: 44px;
-  height: 44px;
+.inspector-empty-icon {
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: #f4f6f8;
+  background: #f5f7f8;
+  color: #8b98a2;
   font-size: 21px;
 }
 
@@ -3790,234 +3726,358 @@ button.validation-summary-item:disabled {
   font-size: 13px;
 }
 
-.inspector-empty p {
-  max-width: 180px;
-  margin: 6px 0 0;
+.inspector-empty span {
+  max-width: 190px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
-/* Message panel — stable reserved area for U3 */
-.designer-message-panel {
-  min-height: 132px;
-  margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+/* Messages panel */
+.designer-messages {
+  position: relative;
+  min-height: 124px;
+  margin-top: 12px;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   background: #fff;
 }
 
-.designer-message-header {
-  min-height: 40px;
+.designer-messages-header {
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 7px 11px;
   border-bottom: 1px solid var(--border);
-  background: #f4f6f8;
+  background: #fbfcfd;
 }
 
-.designer-message-header > div {
+.designer-messages-header > div {
   display: flex;
   align-items: baseline;
   gap: 9px;
 }
 
-.designer-message-header strong {
+.designer-messages-header strong {
   font-size: 13px;
 }
 
-.designer-message-header span {
+.designer-messages-header span {
   color: var(--muted);
   font-size: 11px;
 }
 
 .designer-message-count {
-  flex: 0 0 auto;
   font-weight: 800 !important;
 }
 
-.designer-message-row {
-  width: 100%;
-  min-height: 42px;
-  display: grid;
-  grid-template-columns: 22px minmax(150px, 220px) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding: 7px 11px;
-  border: 0;
-  border-bottom: 1px solid #edf0f2;
-  background: #fff;
-  color: var(--text);
-  text-align: left;
-  font: inherit;
-}
-
-button.designer-message-row {
-  cursor: pointer;
-}
-
-button.designer-message-row:hover {
-  background: #fafbfc;
-}
-
-.designer-message-row:last-child {
-  border-bottom: 0;
-}
-
-.designer-message-row > span:last-child {
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.designer-message-icon {
-  font-size: 13px;
-  font-weight: 900;
-  text-align: center;
-}
-
-.designer-message-error .designer-message-icon,
-.designer-message-error > strong {
-  color: #b43d2d;
-}
-
-.designer-message-warning .designer-message-icon,
-.designer-message-warning > strong {
-  color: #9a6b00;
-}
-
-.designer-message-info .designer-message-icon,
-.designer-message-info > strong {
-  color: #276ea8;
-}
-
-.designer-message-success .designer-message-icon,
-.designer-message-success > strong {
+.designer-message-count.clear {
   color: #287a45;
 }
 
-/* U5 — responsive editor */
-@media (max-width: 1200px) {
+.designer-message-count.has-issues {
+  color: #b43d2d;
+}
+
+.designer-message-filters {
+  position: absolute;
+  top: 5px;
+  right: 72px;
+  display: flex;
+  gap: 4px;
+}
+
+.designer-message-filters button {
+  min-height: 27px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.designer-message-filters button.active {
+  border-color: #d9e0e4;
+  background: #fff;
+  color: var(--text);
+}
+
+.designer-message-row {
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: 20px minmax(150px, 210px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  font-size: 11px;
+}
+
+.designer-message-row + .designer-message-row {
+  border-top: 1px solid #edf0f2;
+}
+
+.designer-message-icon {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.designer-message-row strong {
+  font-size: 11px;
+}
+
+.designer-message-row > span:not(.designer-message-icon) {
+  color: var(--muted);
+}
+
+.designer-message-success .designer-message-icon {
+  background: #e8f5ec;
+  color: #287a45;
+}
+
+.designer-message-success strong {
+  color: #287a45;
+}
+
+.designer-message-error .designer-message-icon {
+  background: #fff0ed;
+  color: #b43d2d;
+}
+
+.designer-message-error strong {
+  color: #a93227;
+}
+
+.designer-message-warning .designer-message-icon {
+  background: #fff6dc;
+  color: #8a6500;
+}
+
+.designer-message-warning strong {
+  color: #8a6500;
+}
+
+.designer-message-info .designer-message-icon {
+  background: #eaf2fb;
+  color: #27679b;
+}
+
+.designer-message-info strong {
+  color: #27679b;
+}
+
+.designer-message-row button {
+  min-height: 27px;
+  padding: 0 8px;
+  border: 1px solid #d9e0e4;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Picking list underneath Messages, collapsed by default */
+.designer-picking-list {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.designer-picking-toggle {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border: 0;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.designer-picking-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.designer-picking-icon {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f7f9fa;
+  font-size: 14px;
+}
+
+.designer-picking-title strong {
+  font-size: 13px;
+}
+
+.designer-picking-chevron {
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  transition: transform .15s ease;
+}
+
+.designer-picking-list.open .designer-picking-chevron {
+  transform: rotate(180deg);
+}
+
+.designer-picking-content {
+  padding: 0 12px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.designer-picking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 55px;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+
+.designer-picking-head {
+  padding: 10px 0 7px;
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.designer-picking-head strong:last-child {
+  text-align: right;
+}
+
+.designer-picking-section {
+  margin-top: 7px;
+}
+
+.designer-picking-section > strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11px;
+}
+
+.designer-picking-row {
+  display: contents;
+  font-size: 11px;
+}
+
+.designer-picking-row span {
+  color: var(--muted);
+}
+
+.designer-picking-row strong {
+  text-align: right;
+}
+
+/* Keep the left inventory panel visually aligned with the Messages area.
+   The fixed desktop editor height gives the scrollable library a stable lower edge. */
+@media (max-width: 1350px) and (min-width: 1051px) {
   .designer-workspace {
-    grid-template-columns: 220px minmax(0, 1fr) 225px;
+    grid-template-columns: 240px minmax(560px, 1fr) 235px;
   }
 
-  .piece-controls {
-    grid-template-columns: 1fr;
+  .cad-piece-toolbar {
+    grid-template-columns: 150px minmax(0, 1fr);
   }
 
-  .piece-controls-info {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 7px;
+  .cad-tool-groups {
+    grid-template-columns: minmax(220px, 1fr) minmax(330px, 1.45fr) 100px 90px;
+  }
+
+  .cad-tool-group button {
+    padding: 0 7px;
+    font-size: 12px;
   }
 }
 
-@media (max-width: 950px) {
+@media (max-width: 1050px) {
+  .designer-page {
+    width: min(100% - 32px, 1000px);
+  }
+
   .designer-workspace {
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  .designer-inspector {
+  .track-inspector {
     grid-column: 1 / -1;
+    min-height: 0;
     position: static;
-    order: 3;
   }
 
-  .inspector-fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .track-pieces-panel {
+    height: auto;
+    min-height: 650px;
   }
 
-  .inspector-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .cad-piece-toolbar {
+    grid-template-columns: 1fr;
   }
 
-  .inspector-actions .lock-piece-button {
-    grid-column: auto;
+  .cad-selection-summary {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cad-tool-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 760px) {
+  .designer-page {
+    width: calc(100% - 24px);
+  }
+
   .designer-workspace {
     grid-template-columns: 1fr;
   }
 
-  .track-pieces-panel,
-  .designer-inspector {
+  .track-pieces-panel {
+    height: auto;
+    max-height: 500px;
     position: static;
   }
 
-  .designer-inspector {
+  .track-inspector {
     grid-column: auto;
   }
 
-  .track-pieces-panel {
-    max-height: none;
-  }
-
-  .piece-edit-toolbar {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
-
-  .tool-group {
-    border-left: 0;
-    border-top: 1px solid rgba(35, 47, 58, 0.10);
-    padding-top: 7px;
-  }
-
-  .tool-group:first-child {
-    border-top: 0;
-  }
-
-  .validation-summary-items {
-    justify-content: flex-start;
-  }
-
-  .track-validation {
-    grid-template-columns: 30px minmax(0, 1fr);
-  }
-
-  .validation-summary-items {
-    grid-column: 2;
+  .cad-tool-groups {
+    grid-template-columns: 1fr;
   }
 
   .designer-message-row {
-    grid-template-columns: 22px minmax(120px, 1fr);
+    grid-template-columns: 20px 1fr;
   }
 
-  .designer-message-row > span:last-child {
+  .designer-message-row > span:not(.designer-message-icon),
+  .designer-message-row button {
     grid-column: 2;
   }
-}
 
-@media (max-width: 520px) {
-  .piece-controls {
-    padding: 7px;
-  }
-
-  .tool-group-buttons {
-    flex-wrap: wrap;
-  }
-
-  .designer-message-header > div span {
+  .designer-message-filters {
     display: none;
-  }
-
-  .inspector-fields {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .inspector-actions {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .inspector-actions .lock-piece-button {
-    grid-column: 1 / -1;
   }
 }
