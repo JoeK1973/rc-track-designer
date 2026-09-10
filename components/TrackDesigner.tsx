@@ -320,13 +320,13 @@ function exportTrackLayoutPdf(
 
   const drawPdfLabel = (label: string, x: number, y: number) => {
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
+    pdf.setFontSize(9.5);
 
-    const paddingX = 1.6;
-    const paddingY = 1.3;
+    const paddingX = 1.8;
+    const paddingY = 1.5;
     const textWidth = pdf.getTextWidth(label);
     const boxWidth = textWidth + paddingX * 2;
-    const boxHeight = 5.2;
+    const boxHeight = 6.2;
 
     pdf.setFillColor(255, 255, 255);
     pdf.setDrawColor(255, 255, 255);
