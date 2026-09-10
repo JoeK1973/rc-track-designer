@@ -3206,6 +3206,32 @@
   white-space: nowrap;
 }
 
+
+
+/* ===== A3 — OFFICIAL CLUB TRACK SET BADGES ===== */
+.public-track-set-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.public-track-set-official-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid #c9a227;
+  border-radius: 999px;
+  background: #fff8dc;
+  color: #735d00;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+
 .track-set-manager-v2 .track-set-card-actions button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
