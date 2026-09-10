@@ -3293,8 +3293,9 @@
 
 .track-pieces-panel {
   min-height: 0;
+  height: 100%;
   align-self: stretch;
-  margin-bottom: 64px;
+  margin-bottom: 0;
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -3305,10 +3306,29 @@
 }
 
 .track-pieces-panel > .designer-piece-list {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 3px;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+}
+
+.track-pieces-panel > .designer-piece-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.track-pieces-panel > .designer-piece-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.track-pieces-panel > .designer-piece-list::-webkit-scrollbar-thumb {
+  background: #c5cdd2;
+  border-radius: 999px;
+}
+
+.track-pieces-panel > .designer-piece-list::-webkit-scrollbar-thumb:hover {
+  background: #aab5bc;
 }
 
 .track-pieces-panel .designer-piece-card {
@@ -3732,13 +3752,64 @@
 
 .inspector-actions button {
   width: 100%;
-  min-height: 38px;
+  min-height: 40px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  border: 1px solid #d6dde2;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.inspector-actions button:hover:not(:disabled) {
+  border-color: #9ba7b0;
+  background: #f5f7f8;
+}
+
+.inspector-actions button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.inspector-actions .duplicate-piece-button {
+  color: var(--text);
+  border-color: #d6dde2;
+  background: #fff;
+}
+
+.inspector-actions .duplicate-piece-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: #9ba7b0;
+  background: #f5f7f8;
+}
+
+.inspector-actions .delete-piece-button {
+  color: #b4322d;
+  border-color: #efcbc7;
+  background: #fffafa;
+}
+
+.inspector-actions .delete-piece-button:hover:not(:disabled) {
+  color: #9f2f20;
+  border-color: #dfaaa4;
+  background: #fff4f2;
 }
 
 .inspector-actions .lock-piece-button {
   grid-column: 1 / -1;
 }
 
+.inspector-actions button span {
+  display: inline;
+  white-space: nowrap;
+}
 .inspector-empty {
   min-height: 210px;
   display: flex;
