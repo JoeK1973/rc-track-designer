@@ -3150,3 +3150,63 @@
     display: none;
   }
 }
+
+
+
+/* ===== A3 — OFFICIAL CLUB TRACK SETS ===== */
+.track-set-manager-v2 .track-set-official-picker {
+  margin: 0;
+  padding: 18px 18px 16px;
+  border: 1px solid #d8e0e8;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.track-set-manager-v2 .track-set-official-picker legend {
+  padding: 0 6px;
+  color: var(--ts-text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.track-set-manager-v2 .track-set-official-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ts-text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .track-set-official-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.track-set-manager-v2 .track-set-official-picker p {
+  margin: 8px 0 0;
+  color: var(--ts-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.track-set-manager-v2 .track-set-official-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid #c9a227;
+  border-radius: 999px;
+  background: #fff8dc;
+  color: #735d00;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.track-set-manager-v2 .track-set-card-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
