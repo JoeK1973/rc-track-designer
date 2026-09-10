@@ -795,7 +795,12 @@ export default function TrackSetManager() {
             {filteredTrackSets.map((trackSet) => {
               const isPublic = trackSet.visibility === "public";
               return (
-                <article className="track-set-card" key={trackSet.id}>
+                <article
+  className={`track-set-card ${
+    trackSet.officialClubTrackSet === true ? "official-club-track-set" : ""
+  }`}
+  key={trackSet.id}
+>
                   <div className="track-set-card-heading">
                     <div className="track-set-card-main">
                       <h3>{trackSet.name}</h3>
@@ -855,7 +860,12 @@ export default function TrackSetManager() {
         ) : (
           <div className="track-set-cards">
             {publicTrackSets.map((trackSet) => (
-              <article className="track-set-card" key={trackSet.id}>
+              <article
+  className={`track-set-card ${
+    trackSet.officialClubTrackSet === true ? "official-club-track-set" : ""
+  }`}
+  key={trackSet.id}
+>
                 <div className="track-set-card-heading">
                   <div className="track-set-card-main">
                     <h3>{trackSet.name}</h3>
