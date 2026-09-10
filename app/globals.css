@@ -3276,8 +3276,8 @@
 
 .designer-workspace {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
-  gap: 22px;
+  grid-template-columns: 270px minmax(620px, 1fr) 270px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -3293,6 +3293,9 @@
 
 .track-pieces-panel {
   min-height: 0;
+  height: 100%;
+  align-self: stretch;
+  margin-bottom: 0;
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -3303,7 +3306,7 @@
 }
 
 .track-pieces-panel > .designer-piece-list {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -3326,11 +3329,6 @@
 
 .track-pieces-panel > .designer-piece-list::-webkit-scrollbar-thumb:hover {
   background: #aab5bc;
-}
-
-.track-pieces-panel > .designer-piece-list {
-  scrollbar-width: thin;
-  scrollbar-color: #c5cdd2 transparent;
 }
 
 .track-pieces-panel .designer-piece-card {
