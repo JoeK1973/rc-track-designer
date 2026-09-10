@@ -3116,3 +3116,37 @@
     padding: 28px 22px;
   }
 }
+
+/* ===== A2 — USER ROLE BADGES ===== */
+.header-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.header-role-badge-clubRep {
+  border-color: #c9a227;
+  background: #fff8dc;
+  color: #735d00;
+}
+
+.header-role-badge-admin {
+  border-color: #b65b5b;
+  background: #fff0f0;
+  color: #8b2525;
+}
+
+@media (max-width: 900px) {
+  .header-role-badge {
+    display: none;
+  }
+}
