@@ -52,3 +52,33 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   await setDoc(profileRef, profile);
   return profile;
 }
+
+/**
+ * Centralised role permissions.
+ *
+ * These helpers are for UI/business rules only.
+ * Firestore security rules remain the actual security boundary.
+ */
+export function canManageUsers(
+  role: UserRole | null | undefined
+): boolean {
+  return role === "admin";
+}
+
+export function canPublishOfficialTrackSet(
+  role: UserRole | null | undefined
+): boolean {
+  return role === "clubRep" || role === "admin";
+}
+
+export function canManageOwnTrackSet(
+  role: UserRole | null | undefined
+): boolean {
+  return role === "user" || role === "clubRep" || role === "admin";
+}
+
+export function isClubRepOrAdmin(
+  role: UserRole | null | undefined
+): boolean {
+  return role === "clubRep" || role === "admin";
+}
