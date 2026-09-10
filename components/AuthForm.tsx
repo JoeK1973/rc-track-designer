@@ -10,8 +10,10 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  updateProfile,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { ensureUserProfile } from "@/lib/userProfile";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -19,6 +21,7 @@ type AuthFormProps = {
 
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -30,29 +33,37 @@ export default function AuthForm({ mode }: AuthFormProps) {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
+    setResetMessage("");
     setLoading(true);
 
     try {
-if (isLogin) {
-  await signInWithEmailAndPassword(
-    auth,
-    email,
-    password
-  );
-} else {
-  const userCredential =
-    await createUserWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
+      if (isLogin) {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      } else {
+        const trimmedDisplayName = displayName.trim();
 
-  await sendEmailVerification(
-    userCredential.user
-  );
-}
+        if (!trimmedDisplayName) {
+          setErrorMessage("Please enter your name.");
+          setLoading(false);
+          return;
+        }
 
-router.push("/account");
+        const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password
+        );
+
+        await updateProfile(userCredential.user, {
+          displayName: trimmedDisplayName,
+        });
+
+        await ensureUserProfile(userCredential.user);
+
+        await sendEmailVerification(userCredential.user);
+      }
+
+      router.push("/account");
     } catch (error) {
       if (error instanceof Error) {
         setErrorMessage(error.message.replace("Firebase: ", ""));
@@ -66,12 +77,14 @@ router.push("/account");
 
   async function handleGoogleSignIn() {
     setErrorMessage("");
+    setResetMessage("");
     setLoading(true);
 
     try {
       const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
 
-      await signInWithPopup(auth, provider);
+      await ensureUserProfile(result.user);
 
       router.push("/account");
     } catch (error) {
@@ -86,39 +99,54 @@ router.push("/account");
   }
 
   async function handlePasswordReset() {
-  setErrorMessage("");
-  setResetMessage("");
+    setErrorMessage("");
+    setResetMessage("");
 
-  if (!email.trim()) {
-    setErrorMessage(
-      "Enter your email address first, then click Forgot password."
-    );
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    await sendPasswordResetEmail(auth, email.trim());
-
-    setResetMessage(
-      "Password reset email sent. Please check your inbox."
-    );
-  } catch (error) {
-    if (error instanceof Error) {
-      setErrorMessage(error.message.replace("Firebase: ", ""));
-    } else {
+    if (!email.trim()) {
       setErrorMessage(
-        "Unable to send the password reset email. Please try again."
+        "Enter your email address first, then click Forgot password."
       );
+      return;
     }
-  } finally {
-    setLoading(false);
+
+    setLoading(true);
+
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+
+      setResetMessage(
+        "Password reset email sent. Please check your inbox."
+      );
+    } catch (error) {
+      if (error instanceof Error) {
+        setErrorMessage(error.message.replace("Firebase: ", ""));
+      } else {
+        setErrorMessage(
+          "Unable to send the password reset email. Please try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
   }
-}
-  
+
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
+      {!isLogin && (
+        <label>
+          Your name
+          <input
+            type="text"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            placeholder="e.g. Joe Keaveney"
+            maxLength={100}
+            autoComplete="name"
+            required
+          />
+        </label>
+      )}
+
       <label>
         Email address
         <input
@@ -126,6 +154,7 @@ router.push("/account");
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="you@example.com"
+          autoComplete={isLogin ? "email" : "email"}
           required
         />
       </label>
@@ -138,20 +167,21 @@ router.push("/account");
           onChange={(event) => setPassword(event.target.value)}
           placeholder={isLogin ? "Your password" : "At least 6 characters"}
           minLength={6}
+          autoComplete={isLogin ? "current-password" : "new-password"}
           required
         />
       </label>
 
       {isLogin && (
-  <button
-    type="button"
-    className="forgot-password-button"
-    onClick={handlePasswordReset}
-    disabled={loading}
-  >
-    Forgot password?
-  </button>
-)}
+        <button
+          type="button"
+          className="forgot-password-button"
+          onClick={handlePasswordReset}
+          disabled={loading}
+        >
+          Forgot password?
+        </button>
+      )}
 
       {errorMessage && (
         <div className="auth-error" role="alert">
@@ -160,10 +190,10 @@ router.push("/account");
       )}
 
       {resetMessage && (
-  <div className="auth-success" role="status">
-    {resetMessage}
-  </div>
-)}
+        <div className="auth-success" role="status">
+          {resetMessage}
+        </div>
+      )}
 
       <button className="primary-button auth-submit" disabled={loading}>
         {loading
@@ -173,7 +203,7 @@ router.push("/account");
             : "Create account"}
       </button>
 
-            <button
+      <button
         type="button"
         className="secondary-button auth-submit"
         onClick={handleGoogleSignIn}
