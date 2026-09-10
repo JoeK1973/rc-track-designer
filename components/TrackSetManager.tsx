@@ -725,25 +725,27 @@ export default function TrackSetManager() {
                     <div className="track-set-card-main">
                       <h3>{trackSet.name}</h3>
                       {trackSet.description && <p>{trackSet.description}</p>}
+                    </div>
+                    <div className="track-set-card-meta-row">
                       <span className={`track-set-visibility-badge ${isPublic ? "public" : "private"}`}>
                         {isPublic ? "🌐 Public" : "🔒 Private"}
                       </span>
-                    </div>
-                    <div className="track-set-card-actions">
-                      <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
-                        ✎ Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          changeTrackSetVisibility(trackSet, isPublic ? "private" : "public")
-                        }
-                      >
-                        {isPublic ? "🔒 Make private" : "🌐 Make public"}
-                      </button>
-                      <button type="button" className="danger-action" onClick={() => deleteTrackSet(trackSet.id)}>
-                        🗑 Delete
-                      </button>
+                      <div className="track-set-card-actions">
+                        <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
+                          ✎ Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            changeTrackSetVisibility(trackSet, isPublic ? "private" : "public")
+                          }
+                        >
+                          {isPublic ? "🔒 Make private" : "🌐 Make public"}
+                        </button>
+                        <button type="button" className="danger-action" onClick={() => deleteTrackSet(trackSet.id)}>
+                          🗑 Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -776,15 +778,17 @@ export default function TrackSetManager() {
             {publicTrackSets.map((trackSet) => (
               <article className="track-set-card" key={trackSet.id}>
                 <div className="track-set-card-heading">
-                  <div className="track-set-card-title">
+                  <div className="track-set-card-main">
                     <h3>{trackSet.name}</h3>
-                    <span className="track-set-visibility-badge public">🌐 Public</span>
+                    {trackSet.description && <p>{trackSet.description}</p>}
                   </div>
-                  {trackSet.description && <p>{trackSet.description}</p>}
-                  <div className="track-set-card-actions">
-                    <button type="button" onClick={() => copyPublicTrackSet(trackSet)}>
-                      Copy to my track sets
-                    </button>
+                  <div className="track-set-card-meta-row">
+                    <span className="track-set-visibility-badge public">🌐 Public</span>
+                    <div className="track-set-card-actions">
+                      <button type="button" onClick={() => copyPublicTrackSet(trackSet)}>
+                        Copy to my track sets
+                      </button>
+                    </div>
                   </div>
                 </div>
                 {renderInventoryTable(trackSet.pieces)}
