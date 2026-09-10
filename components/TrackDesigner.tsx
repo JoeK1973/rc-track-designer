@@ -1094,7 +1094,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
   const rows: PickingListRow[] = [];
 
   Array.from(straightLengths.entries())
-    .sort(([first], [second]) => first - second)
+    .sort(([first], [second]) => second - first)
     .forEach(([length, quantity]) => {
       rows.push({
         key: `straight-${length}`,
@@ -1105,7 +1105,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
     });
 
   Array.from(ovalLengths.entries())
-    .sort(([first], [second]) => first - second)
+    .sort(([first], [second]) => second - first)
     .forEach(([length, quantity]) => {
       rows.push({
         key: `oval-${length}`,
