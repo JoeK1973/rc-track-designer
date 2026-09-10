@@ -2307,12 +2307,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(120px, 0.9fr) minmax(105px, 0.7fr) 174px;
   gap: 12px;
-  align-items: end;
+  align-items: start;
   min-width: 0;
 }
 
+.track-set-manager-v2 .piece-entry > label {
+  align-self: start;
+}
+
+.track-set-manager-v2 .piece-entry > .add-piece-button {
+  align-self: end;
+}
+
 .track-set-manager-v2 .track-set-field-help {
-  margin-top: 5px;
+  margin-top: 7px;
   color: var(--ts-muted);
   font-size: 12px;
   font-weight: 500;
@@ -2518,8 +2526,7 @@
 
 .track-set-manager-v2 .track-set-card-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
+  gap: 14px;
   align-items: start;
   padding: 18px 18px 16px;
 }
@@ -2536,10 +2543,18 @@
 }
 
 .track-set-manager-v2 .track-set-card-heading > .track-set-card-main > p {
-  margin: 6px 0 10px;
+  margin: 7px 0 0;
   color: var(--ts-muted);
   font-size: 14px;
   line-height: 1.4;
+}
+
+.track-set-manager-v2 .track-set-card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
 .track-set-manager-v2 .track-set-visibility-badge {
@@ -2790,5 +2805,14 @@
   }
 }
 
+@media (max-width: 700px) {
+  .track-set-manager-v2 .track-set-card-meta-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
 
+  .track-set-manager-v2 .track-set-card-actions {
+    justify-content: flex-start;
+  }
+}
 
