@@ -2317,7 +2317,7 @@
 
 .track-set-manager-v2 .piece-entry > .add-piece-button {
   align-self: start;
-  margin-top: 25px;
+  margin-top: 28px;
 }
 
 .track-set-manager-v2 .track-set-field-help {
@@ -2573,7 +2573,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  transform: translateY(3px);
+  transform: translateY(6px);
 }
 
 .track-set-manager-v2 .track-set-visibility-badge.public {
