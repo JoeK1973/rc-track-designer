@@ -3415,39 +3415,9 @@ inventoryIssues.length === 0 ? (
 </div>
 
 <div className="piece-controls cad-piece-toolbar">
-  <div className="piece-controls-info cad-selection-summary">
-    {selectedPieceIds.size > 1 && (
-      <span className="multi-selection-status">
-        {selectedPieceIds.size} pieces selected
-      </span>
-    )}
-    {selectedPiece ? (
-      <>
-        <strong>
-          {selectedPiece.type === "straight"
-            ? "Straight"
-            : selectedPiece.type === "oval"
-              ? "Oval end"
-              : selectedPiece.type === "yellow-marker"
-                ? "Yellow marker"
-                : "Red marker"}{" "}
-          ·{" "}
-          {selectedPiece.type === "yellow-marker" ||
-          selectedPiece.type === "red-marker"
-            ? "30 cm"
-            : formatLength(selectedPiece.length)}
-        </strong>
-        <span>
-          Rotation: {selectedPiece.rotation}° · {availableLengths.length} available lengths
-        </span>
-      </>
-    ) : (
-      <>
-        <strong>No piece selected</strong>
-        <span>Select a track piece to edit it</span>
-      </>
-    )}
-  </div>
+<div className="piece-controls-info cad-selection-summary">
+  <strong>Editing Tools</strong>
+</div>
 
   <div className="piece-edit-buttons cad-tool-groups">
     <div className="cad-tool-group cad-tool-group-edit">
@@ -3489,24 +3459,28 @@ inventoryIssues.length === 0 ? (
       <span className="cad-tool-group-label">Transform</span>
       <div className="cad-tool-group-buttons">
         <div className="length-buttons">
-          <button
-            type="button"
-            onClick={() => changeSelectedLength(-1)}
-            disabled={readOnly || !selectedPiece || atSmallestLength}
-            title="Use the next shorter available piece"
-          >
-            − <span>Length</span>
-          </button>
+  <button
+    type="button"
+    className="length-adjust-button"
+    onClick={() => changeSelectedLength(-1)}
+    disabled={readOnly || !selectedPiece || atSmallestLength}
+    title="Use the next shorter available piece"
+    aria-label="Decrease length"
+  >
+    <span aria-hidden="true">← − →</span>
+  </button>
 
-          <button
-            type="button"
-            onClick={() => changeSelectedLength(1)}
-            disabled={readOnly || !selectedPiece || atLargestLength}
-            title="Use the next longer available piece"
-          >
-            + <span>Length</span>
-          </button>
-        </div>
+  <button
+    type="button"
+    className="length-adjust-button"
+    onClick={() => changeSelectedLength(1)}
+    disabled={readOnly || !selectedPiece || atLargestLength}
+    title="Use the next longer available piece"
+    aria-label="Increase length"
+  >
+    <span aria-hidden="true">← + →</span>
+  </button>
+</div>
 
         <div className="rotation-buttons">
           <button
