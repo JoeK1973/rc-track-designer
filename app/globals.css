@@ -3204,9 +3204,8 @@
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
+  transform: translateY(6px);
 }
-
-
 
 /* ===== A3 — OFFICIAL CLUB TRACK SET BADGES ===== */
 .public-track-set-badges {
