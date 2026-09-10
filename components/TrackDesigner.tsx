@@ -199,10 +199,10 @@ function exportTrackLayoutPdf(
   pdf.rect(margin, layoutY, pickingWidth, layoutHeight);
 
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(10);
+  pdf.setFontSize(11);
   pdf.text("Picking list", margin + 4, layoutY + 7);
 
-  pdf.setFontSize(8);
+  pdf.setFontSize(9.5);
   pdf.text("Item", margin + 4, layoutY + 14);
   pdf.text("Qty", margin + pickingWidth - 4, layoutY + 14, {
     align: "right",
@@ -233,25 +233,26 @@ function exportTrackLayoutPdf(
     if (rowY > layoutY + layoutHeight - 5) break;
 
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
+    pdf.setFontSize(9.5);
     pdf.text(section, margin + 4, rowY);
-    rowY += 4.5;
+    rowY += 5.5;
 
     pdf.setFont("helvetica", "normal");
 
     for (const row of sectionRows) {
       if (rowY > layoutY + layoutHeight - 5) break;
 
+      pdf.setFontSize(9.5);
       pdf.text(row.label, margin + 4, rowY);
       pdf.setFont("helvetica", "bold");
       pdf.text(String(row.quantity), margin + pickingWidth - 4, rowY, {
         align: "right",
       });
       pdf.setFont("helvetica", "normal");
-      rowY += 4.5;
+      rowY += 5.5;
     }
 
-    rowY += 2;
+    rowY += 2.5;
   }
 
   // Track layout area.
