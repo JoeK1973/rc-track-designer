@@ -3293,8 +3293,6 @@
 
 .track-pieces-panel {
   min-height: 0;
-  height: 100%;
-  align-self: stretch;
   margin-bottom: 0;
   padding: 18px;
   display: flex;
@@ -4127,18 +4125,50 @@
 
 @media (max-width: 1050px) {
   .designer-page {
-    width: min(100% - 32px, 1000px);
+    width: min(100% - 32px, 1200px);
   }
 
   .designer-workspace {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr) 235px;
   }
 
   .track-inspector {
-    grid-column: 1 / -1;
+    grid-column: auto;
     min-height: 0;
-    position: static;
+    position: sticky;
+    top: 18px;
   }
+
+  .track-pieces-panel {
+    height: auto;
+    min-height: 650px;
+  }
+
+  .cad-piece-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .cad-selection-summary {
+    min-width: 0;
+    padding: 8px 12px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .cad-selection-summary strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  .cad-tool-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
   .track-pieces-panel {
     height: auto;
