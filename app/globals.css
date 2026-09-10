@@ -3269,9 +3269,9 @@
 /* ===== U1 — DUPLICATE BUTTON STYLING ===== */
 
 .duplicate-piece-button {
-  border: 1px solid #6b7280;
-  background: #f4f5f6;
-  color: #374151;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   border-radius: 8px;
   padding: 9px 12px;
   font: inherit;
@@ -3281,8 +3281,8 @@
 }
 
 .duplicate-piece-button:hover:not(:disabled) {
-  background: #e8eaed;
-  border-color: #4b5563;
+  background: var(--surface-alt);
+  border-color: var(--text);
   transform: translateY(-1px);
 }
 
@@ -3294,3 +3294,4 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
