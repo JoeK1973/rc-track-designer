@@ -465,7 +465,7 @@ export default function TrackDesigner() {
   const [trackWidth, setTrackWidth] = useState(8);
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
   const [settingsOpen, setSettingsOpen] = useState(true);
-  const [pickingListOpen, setPickingListOpen] = useState(true);
+  const [pickingListOpen, setPickingListOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -2974,6 +2974,13 @@ setSnapIndicator(null);
     currentLengthIndex === -1 ||
     currentLengthIndex >= availableLengths.length - 1;
 
+  const selectedLockedCount = placedPieces.filter(
+    (piece) => selectedPieceIds.has(piece.instanceId) && piece.locked
+  ).length;
+
+  const allSelectedLocked =
+    selectedPieceIds.size > 0 && selectedLockedCount === selectedPieceIds.size;
+
   return (
     <div className="designer-shell">
 <div className="designer-toolbar">
@@ -3309,109 +3316,65 @@ setSnapIndicator(null);
             <span className="placed-count">{placedPieces.length} placed</span>
           </div>
 
-<div
-className={`track-validation ${
+<div className={`track-validation ${
   disconnectedEndpoints.length === 0 &&
   collidingPieceIds.length === 0 &&
   boundaryViolations.length === 0 &&
   inventoryIssues.length === 0
     ? "valid"
     : "warning"
-}`}
->
-{disconnectedEndpoints.length === 0 &&
-collidingPieceIds.length === 0 &&
-boundaryViolations.length === 0 &&
-inventoryIssues.length === 0 ? (
-    <>
-      <strong>✓ Track layout looks valid</strong>
-      <span>
-        All required track ends are connected, no pieces overlap, and the track set contains all required pieces.
-      </span>
-    </>
-  ) : (
-    <>
-      <strong>⚠ Track layout needs attention</strong>
+}`}>
+  <div className="validation-summary-icon" aria-hidden="true">
+    {disconnectedEndpoints.length === 0 &&
+    collidingPieceIds.length === 0 &&
+    boundaryViolations.length === 0 &&
+    inventoryIssues.length === 0
+      ? "✓"
+      : "!"}
+  </div>
 
-      <span>
-        {disconnectedEndpoints.length > 0 && (
-          <>
-            {disconnectedEndpoints.length} disconnected track{" "}
-            {disconnectedEndpoints.length === 1 ? "end" : "ends"}
-          </>
-        )}
+  <div className="validation-summary-main">
+    <strong>
+      {disconnectedEndpoints.length === 0 &&
+      collidingPieceIds.length === 0 &&
+      boundaryViolations.length === 0 &&
+      inventoryIssues.length === 0
+        ? "Track layout looks valid"
+        : "Track layout needs attention"}
+    </strong>
+    <span>
+      {disconnectedEndpoints.length > 0
+        ? `${disconnectedEndpoints.length} disconnected end${disconnectedEndpoints.length === 1 ? "" : "s"}`
+        : "0 disconnected ends"}
+    </span>
+  </div>
 
-        {disconnectedEndpoints.length > 0 &&
-          collidingPieceIds.length > 0 && " · "}
-
-        {collidingPieceIds.length > 0 && (
-          <>
-            {collidingPieceIds.length} overlapping{" "}
-            {collidingPieceIds.length === 1 ? "piece" : "pieces"}
-          </>
-        )}
-
-        {boundaryViolations.length > 0 && (
-  <>
-    {(disconnectedEndpoints.length > 0 ||
-      collidingPieceIds.length > 0) &&
-      " · "}
-    {boundaryViolations.length} piece
-    {boundaryViolations.length === 1 ? "" : "s"} outside the track boundary
-  </>
-)}
-
-{inventoryIssues.length > 0 && (
-  <>
-    {(disconnectedEndpoints.length > 0 ||
-      collidingPieceIds.length > 0 ||
-      boundaryViolations.length > 0) &&
-      " · "}
-    {inventoryIssues.length} track set inventory
-    {inventoryIssues.length === 1 ? " issue" : " issues"}
-  </>
-)}
-        
-      </span>
-
-<small>
-  {disconnectedEndpoints.length > 0 && (
+  <div className="validation-summary-items">
     <button
       type="button"
-      className="validation-action"
+      className={`validation-summary-item ${disconnectedEndpoints.length > 0 ? "has-issue" : "ok"}`}
       onClick={selectNextValidationIssue}
+      disabled={disconnectedEndpoints.length === 0}
     >
-      Click here to select the next disconnected end
+      <span aria-hidden="true">{disconnectedEndpoints.length > 0 ? "⚠" : "●"}</span>
+      {disconnectedEndpoints.length} disconnected
     </button>
-  )}
 
-  {disconnectedEndpoints.length > 0 &&
-    collidingPieceIds.length > 0 &&
-    " "}
+    <div className={`validation-summary-item ${collidingPieceIds.length > 0 ? "has-issue" : "ok"}`}>
+      <span aria-hidden="true">{collidingPieceIds.length > 0 ? "⚠" : "●"}</span>
+      {collidingPieceIds.length} overlaps
+    </div>
 
-  {collidingPieceIds.length > 0 &&
-    "Move highlighted pieces apart to remove overlaps."}
-{boundaryViolations.length > 0 &&
-  ` Move the highlighted piece${
-    boundaryViolations.length === 1 ? "" : "s"
-  } back inside the track area.`}
+    <div className={`validation-summary-item ${boundaryViolations.length > 0 ? "has-issue" : "ok"}`}>
+      <span aria-hidden="true">{boundaryViolations.length > 0 ? "⚠" : "●"}</span>
+      {boundaryViolations.length} boundary
+    </div>
 
-{inventoryIssues.length > 0 && (
-  <>
-    {inventoryIssues.map((issue) => (
-      <span key={issue} className="inventory-validation-issue">
-        {issue}
-      </span>
-    ))}
-    <span>
-      Change the selected track set or adjust the design to use only pieces in its inventory.
-    </span>
-  </>
-)}
-  
-</small>
-    </>
-  )}
+    <div className={`validation-summary-item ${inventoryIssues.length > 0 ? "has-issue" : "ok"}`}>
+      <span aria-hidden="true">{inventoryIssues.length > 0 ? "ⓘ" : "●"}</span>
+      {inventoryIssues.length} inventory
+    </div>
+  </div>
 </div>
 
 <div
@@ -3531,24 +3494,19 @@ inventoryIssues.length === 0 ? (
     )}
     {selectedPiece ? (
       <>
-<strong>
-{selectedPiece.type === "straight"
-  ? "Straight"
-  : selectedPiece.type === "oval"
-    ? "Oval end"
-    : selectedPiece.type === "yellow-marker"
-      ? "Yellow marker"
-      : "Red marker"}{" "}
-·{" "}
-{selectedPiece.type === "yellow-marker" ||
-selectedPiece.type === "red-marker"
-  ? "30 cm"
-  : formatLength(selectedPiece.length)}
-</strong>
-        <span>
-          Rotation: {selectedPiece.rotation}° ·{" "}
-          {availableLengths.length} available lengths
-        </span>
+        <strong>
+          {selectedPiece.type === "straight"
+            ? "Straight"
+            : selectedPiece.type === "oval"
+              ? "Oval end"
+              : selectedPiece.type === "yellow-marker"
+                ? "Yellow marker"
+                : "Red marker"}{" "}
+          · {selectedPiece.type === "yellow-marker" || selectedPiece.type === "red-marker"
+            ? "30 cm"
+            : formatLength(selectedPiece.length)}
+        </strong>
+        <span>Rotation: {selectedPiece.rotation}°</span>
       </>
     ) : (
       <>
@@ -3558,113 +3516,55 @@ selectedPiece.type === "red-marker"
     )}
   </div>
 
-  <div className="piece-edit-buttons">
-    <div className="history-buttons">
-      <button
-        type="button"
-        className="history-button"
-        onClick={undo}
-        disabled={readOnly || undoStack.length === 0}
-        title="Undo last change"
-      >
-        ↶ <span>Undo</span>
-      </button>
-
-      <button
-        type="button"
-        className="history-button"
-        onClick={redo}
-        disabled={readOnly || redoStack.length === 0}
-        title="Redo last undone change"
-      >
-        ↷ <span>Redo</span>
-      </button>
+  <div className="piece-edit-toolbar">
+    <div className="tool-group">
+      <span className="tool-group-label">Edit</span>
+      <div className="tool-group-buttons">
+        <button type="button" className="history-button" onClick={undo} disabled={readOnly || undoStack.length === 0} title="Undo last change">↶ <span>Undo</span></button>
+        <button type="button" className="history-button" onClick={redo} disabled={readOnly || redoStack.length === 0} title="Redo last undone change">↷ <span>Redo</span></button>
+        <button type="button" className="delete-piece-button" onClick={deleteSelected} disabled={readOnly || selectedPieceIds.size === 0} title="Delete selected piece(s)">🗑 <span>Delete</span></button>
+      </div>
     </div>
 
-    <button
-      type="button"
-      className={`measure-button ${measureMode ? "active" : ""}`}
-      onClick={() => {
-        setMeasureMode((current) => !current);
-        setMeasurementStart(null);
-        setMeasurementCurrent(null);
-        setMeasurementSnapPoint(null);
-      }}
-    >
-      {measureMode ? "Exit Measure" : "Measure"}
-    </button>
-
-    <div className="length-buttons">
-      <button
-        type="button"
-        onClick={() => changeSelectedLength(-1)}
-        disabled={readOnly || !selectedPiece || atSmallestLength}
-        title="Use the next shorter available piece"
-      >
-        − <span>Length</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => changeSelectedLength(1)}
-        disabled={readOnly || !selectedPiece || atLargestLength}
-        title="Use the next longer available piece"
-      >
-        + <span>Length</span>
-      </button>
+    <div className="tool-group">
+      <span className="tool-group-label">Transform</span>
+      <div className="tool-group-buttons">
+        <div className="length-buttons">
+          <button type="button" onClick={() => changeSelectedLength(-1)} disabled={readOnly || !selectedPiece || atSmallestLength} title="Use the next shorter available piece">− <span>Length</span></button>
+          <button type="button" onClick={() => changeSelectedLength(1)} disabled={readOnly || !selectedPiece || atLargestLength} title="Use the next longer available piece">+ <span>Length</span></button>
+        </div>
+        <div className="rotation-buttons">
+          <button type="button" onClick={() => rotateSelected(-1)} disabled={readOnly || !selectedPiece} title="Rotate anti-clockwise 45 degrees">↺ <span>45°</span></button>
+          <button type="button" onClick={() => rotateSelected(1)} disabled={readOnly || !selectedPiece} title="Rotate clockwise 45 degrees">↻ <span>45°</span></button>
+        </div>
+        <button type="button" className="duplicate-piece-button" onClick={duplicateSelected} disabled={readOnly || selectedPieceIds.size === 0} title="Duplicate selected piece(s)">⧉ <span>Duplicate</span></button>
+      </div>
     </div>
 
-    <div className="rotation-buttons">
-      <button
-        type="button"
-        onClick={() => rotateSelected(-1)}
-        disabled={readOnly || !selectedPiece}
-        title="Rotate anti-clockwise 45 degrees"
-      >
-        ↺ <span>45°</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => rotateSelected(1)}
-        disabled={readOnly || !selectedPiece}
-        title="Rotate clockwise 45 degrees"
-      >
-        ↻ <span>45°</span>
-      </button>
+    <div className="tool-group">
+      <span className="tool-group-label">Measure</span>
+      <div className="tool-group-buttons">
+        <button type="button" className={`measure-button ${measureMode ? "active" : ""}`} onClick={() => {
+          setMeasureMode((current) => !current);
+          setMeasurementStart(null);
+          setMeasurementCurrent(null);
+          setMeasurementSnapPoint(null);
+        }}>
+          {measureMode ? "Exit Measure" : "Measure"}
+        </button>
+      </div>
     </div>
 
-    <button
-      type="button"
-      className="duplicate-piece-button"
-      onClick={duplicateSelected}
-      disabled={readOnly || selectedPieceIds.size === 0}
-      title="Duplicate selected piece(s)"
-    >
-      ⧉ <span>Duplicate</span>
-    </button>
-    <button
-      type="button"
-      className="lock-piece-button"
-      onClick={toggleLockSelected}
-      disabled={readOnly || selectedPieceIds.size === 0}
-      title="Lock or unlock selected piece(s)"
-    >
-      {selectedPieceIds.size > 0 && selectedPieceIds.size === placedPieces.filter((piece) => selectedPieceIds.has(piece.instanceId) && piece.locked).length ? "🔓" : "🔒"}
-      <span>{selectedPieceIds.size > 0 && selectedPieceIds.size === placedPieces.filter((piece) => selectedPieceIds.has(piece.instanceId) && piece.locked).length ? "Unlock" : "Lock"}</span>
-    </button>
-    <button
-      type="button"
-      className="delete-piece-button"
-      onClick={deleteSelected}
-      disabled={readOnly || selectedPieceIds.size === 0}
-      title="Delete selected piece(s)"
-    >
-      🗑 <span>Delete</span>
-    </button>
+    <div className="tool-group">
+      <span className="tool-group-label">Lock</span>
+      <div className="tool-group-buttons">
+        <button type="button" className="lock-piece-button" onClick={toggleLockSelected} disabled={readOnly || selectedPieceIds.size === 0} title="Lock or unlock selected piece(s)">
+          {allSelectedLocked ? "🔓" : "🔒"} <span>{allSelectedLocked ? "Unlock" : "Lock"}</span>
+        </button>
+      </div>
+    </div>
   </div>
 </div>
-          
           <div className="canvas-scroll">
             <div
               ref={canvasRef}
@@ -4064,7 +3964,111 @@ className={`placed-piece ${piece.type} ${
               )}
             </div>
           </div>
+
+          <section className="designer-message-panel" aria-label="Track messages">
+            <div className="designer-message-header">
+              <div>
+                <strong>Messages</strong>
+                <span>Validation and design information</span>
+              </div>
+              <span className="designer-message-count">{disconnectedEndpoints.length + collidingPieceIds.length + boundaryViolations.length + inventoryIssues.length} issues</span>
+            </div>
+
+            {disconnectedEndpoints.length > 0 && (
+              <button type="button" className="designer-message-row designer-message-error" onClick={selectNextValidationIssue}>
+                <span className="designer-message-icon">⚠</span>
+                <strong>Track layout needs attention</strong>
+                <span>{disconnectedEndpoints.length} disconnected track ends found. Click to select the next issue.</span>
+              </button>
+            )}
+
+            {collidingPieceIds.length > 0 && (
+              <div className="designer-message-row designer-message-error">
+                <span className="designer-message-icon">⚠</span>
+                <strong>Track pieces overlap</strong>
+                <span>{collidingPieceIds.length} highlighted piece{collidingPieceIds.length === 1 ? "" : "s"} need to be moved apart.</span>
+              </div>
+            )}
+
+            {boundaryViolations.length > 0 && (
+              <div className="designer-message-row designer-message-warning">
+                <span className="designer-message-icon">⚠</span>
+                <strong>Boundary warning</strong>
+                <span>{boundaryViolations.length} piece{boundaryViolations.length === 1 ? " is" : "s are"} outside the track area.</span>
+              </div>
+            )}
+
+            {inventoryIssues.length > 0 && (
+              <div className="designer-message-row designer-message-info">
+                <span className="designer-message-icon">ⓘ</span>
+                <strong>Track set inventory</strong>
+                <span>{inventoryIssues.join(" · ")}</span>
+              </div>
+            )}
+
+            {disconnectedEndpoints.length === 0 && collidingPieceIds.length === 0 && boundaryViolations.length === 0 && inventoryIssues.length === 0 && (
+              <div className="designer-message-row designer-message-success">
+                <span className="designer-message-icon">✓</span>
+                <strong>All checks passed</strong>
+                <span>The track is connected, inside the boundary, collision-free and within inventory.</span>
+              </div>
+            )}
+          </section>
         </section>
+
+        <aside className="designer-inspector">
+          <div className="inspector-heading">
+            <div>
+              <span className="inspector-eyebrow">INSPECTOR</span>
+              <h3>Selected Piece</h3>
+            </div>
+          </div>
+
+          {selectedPiece ? (
+            <>
+              <div className="inspector-piece-card">
+                <div className={`inspector-piece-symbol ${selectedPiece.type}`}>
+                  {selectedPiece.type === "yellow-marker" ? "●" : selectedPiece.type === "red-marker" ? "●" : selectedPiece.type === "oval" ? "━━◯" : "━━━━"}
+                </div>
+                <div>
+                  <strong>
+                    {selectedPiece.type === "straight" ? "Straight" : selectedPiece.type === "oval" ? "Oval end" : selectedPiece.type === "yellow-marker" ? "Yellow marker" : "Red marker"}
+                  </strong>
+                  <span>{selectedPiece.type === "yellow-marker" || selectedPiece.type === "red-marker" ? "30 cm" : formatLength(selectedPiece.length)}</span>
+                </div>
+              </div>
+
+              <div className="inspector-fields">
+                <label>Length
+                  <div className="inspector-value">{selectedPiece.type === "yellow-marker" || selectedPiece.type === "red-marker" ? "0.30" : selectedPiece.length.toFixed(2)} <span>m</span></div>
+                </label>
+                <label>Rotation
+                  <div className="inspector-value">{selectedPiece.rotation} <span>°</span></div>
+                </label>
+                <label>Position X
+                  <div className="inspector-value">{((selectedPiece.x / 100) * safeLength).toFixed(2)} <span>m</span></div>
+                </label>
+                <label>Position Y
+                  <div className="inspector-value">{((selectedPiece.y / 100) * safeWidth).toFixed(2)} <span>m</span></div>
+                </label>
+              </div>
+
+              <div className="inspector-divider" />
+              <div className="inspector-section-title">Actions</div>
+              <div className="inspector-actions">
+                <button type="button" className="duplicate-piece-button" onClick={duplicateSelected} disabled={readOnly || selectedPieceIds.size === 0}>⧉ Duplicate</button>
+                <button type="button" className="delete-piece-button" onClick={deleteSelected} disabled={readOnly || selectedPieceIds.size === 0}>🗑 Delete</button>
+                <button type="button" className="lock-piece-button" onClick={toggleLockSelected} disabled={readOnly || selectedPieceIds.size === 0}>{allSelectedLocked ? "🔓 Unlock" : "🔒 Lock"}</button>
+              </div>
+            </>
+          ) : (
+            <div className="inspector-empty">
+              <span>⌖</span>
+              <strong>No piece selected</strong>
+              <p>Select a piece on the canvas to inspect and edit it.</p>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
