@@ -3265,3 +3265,32 @@
   .track-set-card-heading h3 {
   color: #5f4d00;
 }
+
+/* ===== U1 — DUPLICATE BUTTON STYLING ===== */
+
+.duplicate-piece-button {
+  border: 1px solid #6b7280;
+  background: #f4f5f6;
+  color: #374151;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.duplicate-piece-button:hover:not(:disabled) {
+  background: #e8eaed;
+  border-color: #4b5563;
+  transform: translateY(-1px);
+}
+
+.duplicate-piece-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.duplicate-piece-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
