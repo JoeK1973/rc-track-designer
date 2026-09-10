@@ -3236,3 +3236,32 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ===== A4 — OFFICIAL CLUB TRACK SET CARD STYLING ===== */
+
+.track-set-manager-v2 .track-set-card.official-club-track-set {
+  position: relative;
+  border-color: #d8bd58;
+  background: #fffdf3;
+  box-shadow: 0 3px 12px rgba(115, 93, 0, 0.06);
+}
+
+.track-set-manager-v2 .track-set-card.official-club-track-set::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #c9a227;
+}
+
+.track-set-manager-v2 .track-set-card.official-club-track-set
+  .track-set-card-heading {
+  background: #fffdf3;
+}
+
+.track-set-manager-v2 .track-set-card.official-club-track-set
+  .track-set-card-heading h3 {
+  color: #5f4d00;
+}
