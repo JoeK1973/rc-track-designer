@@ -566,26 +566,34 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
       return;
     }
 
-    if (selectedSetId && trackSets.some((set) => set.id === selectedSetId)) {
-      return;
-    }
-
-    if (savedTrackSetId && trackSets.some((set) => set.id === savedTrackSetId)) {
-      setSelectedSetId(savedTrackSetId);
-      setTrackSetFallbackNotice("");
-      return;
-    }
-
-    setSelectedSetId(trackSets[0].id);
-
+    // When loading a saved track, restore the exact Track Set that was
+    // selected when the track was last saved. Manual Track Set changes
+    // do not re-run this effect because selectedSetId is intentionally
+    // not a dependency.
     if (savedTrackSetId) {
+      if (trackSets.some((set) => set.id === savedTrackSetId)) {
+        setSelectedSetId(savedTrackSetId);
+        setTrackSetFallbackNotice("");
+        return;
+      }
+
+      // The original Track Set is no longer available to this user.
+      // Fall back to the first available set and make that explicit.
+      setSelectedSetId(trackSets[0].id);
       setTrackSetFallbackNotice(
         "This design was saved with a different track set. Your first available track set has been selected."
       );
-    } else {
-      setTrackSetFallbackNotice("");
+      return;
     }
-  }, [user, trackSets, selectedSetId, savedTrackSetId]);
+
+    // New track: use the first available Track Set unless the user has
+    // already selected one manually.
+    if (!selectedSetId || !trackSets.some((set) => set.id === selectedSetId)) {
+      setSelectedSetId(trackSets[0].id);
+    }
+
+    setTrackSetFallbackNotice("");
+  }, [user, trackSets, savedTrackSetId]);
 
 useEffect(() => {
   if (!user) {
