@@ -16,7 +16,10 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength, normaliseLength } from "@/lib/formatLength";
-import { ensureUserProfile } from "@/lib/userProfile";
+import {
+  ensureUserProfile,
+  canPublishOfficialTrackSet,
+} from "@/lib/userProfile";
 import type { UserRole } from "@/lib/userProfile";
 
 type TrackPiece = {
@@ -291,7 +294,7 @@ export default function TrackSetManager() {
     setPieces((current) => current.filter((piece) => piece.id !== id));
   }
 
-  const canPublishOfficial = role === "clubRep" || role === "admin";
+const canPublishOfficial = canPublishOfficialTrackSet(role);
 
   function resetEditor() {
     setEditingTrackSetId(null);
