@@ -2316,7 +2316,8 @@
 }
 
 .track-set-manager-v2 .piece-entry > .add-piece-button {
-  align-self: end;
+  align-self: start;
+  margin-top: 22px;
 }
 
 .track-set-manager-v2 .track-set-field-help {
@@ -2560,7 +2561,10 @@
 .track-set-manager-v2 .track-set-visibility-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   width: fit-content;
+  min-height: 36px;
+  box-sizing: border-box;
   padding: 5px 10px;
   border-radius: 999px;
   background: #f0f3f6;
