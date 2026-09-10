@@ -4,15 +4,28 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { ensureUserProfile } from "@/lib/userProfile";
 
 export default function Header() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
-      setLoading(false);
+
+      if (!currentUser) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        await ensureUserProfile(currentUser);
+      } catch (error) {
+        console.error("Unable to initialise user profile:", error);
+      } finally {
+        setLoading(false);
+      }
     });
 
     return () => unsubscribe();
