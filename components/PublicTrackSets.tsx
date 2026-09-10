@@ -32,6 +32,9 @@ type TrackSet = {
   ownerName?: string;
   ownerEmail?: string;
   visibility?: "private" | "public";
+  officialClubTrackSet?: boolean;
+  officialClubTrackSetBy?: string;
+  officialClubTrackSetAt?: unknown;
   createdAt?: { seconds?: number } | null;
   updatedAt?: { seconds?: number } | null;
 };
@@ -182,6 +185,9 @@ export default function PublicTrackSets() {
           quantity: piece.quantity === undefined ? 1 : piece.quantity,
         })),
         visibility: "private",
+        officialClubTrackSet: false,
+        officialClubTrackSetBy: null,
+        officialClubTrackSetAt: null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -283,7 +289,12 @@ export default function PublicTrackSets() {
                     <h2>{trackSet.name}</h2>
                     <p className="public-track-set-owner">Created by {getCreator(trackSet)}</p>
                   </div>
-                  <span className="public-track-set-badge">PUBLIC</span>
+                  <div className="public-track-set-badges">
+                    <span className="public-track-set-badge">PUBLIC</span>
+                    {trackSet.officialClubTrackSet === true && (
+                      <span className="public-track-set-official-badge">OFFICIAL CLUB</span>
+                    )}
+                  </div>
                 </div>
 
                 {trackSet.description && (
