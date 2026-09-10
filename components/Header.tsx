@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { ensureUserProfile } from "@/lib/userProfile";
+import type { UserRole } from "@/lib/userProfile";
 
 export default function Header() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<string | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -21,11 +22,14 @@ export default function Header() {
         return;
       }
 
+      setLoading(true);
+
       try {
         const profile = await ensureUserProfile(currentUser);
         setRole(profile.role);
       } catch (error) {
         console.error("Unable to initialise user profile:", error);
+        setRole(null);
       } finally {
         setLoading(false);
       }
@@ -37,6 +41,9 @@ export default function Header() {
   async function handleLogout() {
     await signOut(auth);
   }
+
+  const roleLabel =
+    role === "admin" ? "Admin" : role === "clubRep" ? "Club Rep" : null;
 
   return (
     <header className="site-header">
@@ -56,9 +63,21 @@ export default function Header() {
           <span className="auth-loading">Loading...</span>
         ) : user ? (
           <>
-            {role === "admin" && (
-              <Link href="/admin" className="nav-button admin-nav-button">Admin</Link>
+            {roleLabel && (
+              <span
+                className={`header-role-badge header-role-badge-${role}`}
+                title={`Your account role: ${roleLabel}`}
+              >
+                {roleLabel}
+              </span>
             )}
+
+            {role === "admin" && (
+              <Link href="/admin" className="nav-button admin-nav-button">
+                Admin
+              </Link>
+            )}
+
             <span className="user-email">{user.email}</span>
             <button className="login-button" onClick={handleLogout}>Logout</button>
           </>
