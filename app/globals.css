@@ -3278,7 +3278,7 @@
   display: grid;
   grid-template-columns: 270px minmax(0, 1fr);
   gap: 22px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .track-pieces-panel,
@@ -3293,8 +3293,6 @@
 
 .track-pieces-panel {
   min-height: 0;
-  height: auto;
-  align-self: stretch;
   padding: 18px;
   display: flex;
   flex-direction: column;
