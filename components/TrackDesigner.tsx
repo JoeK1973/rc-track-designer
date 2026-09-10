@@ -60,6 +60,12 @@ type Measurement = {
   distance: number;
 };
 
+type DirectionArrow = {
+  x: number;
+  y: number;
+  rotation: number;
+};
+
 type DisconnectedEndpoint = {
   instanceId: string;
   endpoint: CanvasPoint;
@@ -145,7 +151,8 @@ function exportTrackLayoutPdf(
   trackWidth: number,
   rostrum: RostrumPosition,
   pieces: PlacedPiece[],
-  pickingList: PickingListRow[]
+  pickingList: PickingListRow[],
+  directionArrow: DirectionArrow | null
 ) {
   const pdf = new jsPDF({
     orientation: "landscape",
@@ -452,6 +459,45 @@ function exportTrackLayoutPdf(
     }
   }
 
+  // Race-direction arrow: an annotation, not a track piece.
+  // It is deliberately drawn after the physical track so it remains visible
+  // in both the editor and the exported race plan.
+  if (directionArrow) {
+    const arrowX = toPdfX((directionArrow.x / 100) * trackLength);
+    const arrowY = toPdfY((directionArrow.y / 100) * trackWidth);
+    const arrowLength = Math.min(trackLength * 0.22, 3.0) * scale;
+    const shaftWidth = 1.2;
+    const headLength = Math.min(7, arrowLength * 0.24);
+    const headWidth = Math.min(4.8, arrowLength * 0.17);
+    const angle = (directionArrow.rotation * Math.PI) / 180;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const nx = -dy;
+    const ny = dx;
+    const tailX = arrowX - (arrowLength / 2) * dx;
+    const tailY = arrowY - (arrowLength / 2) * dy;
+    const tipX = arrowX + (arrowLength / 2) * dx;
+    const tipY = arrowY + (arrowLength / 2) * dy;
+    const shaftEndX = tipX - headLength * dx;
+    const shaftEndY = tipY - headLength * dy;
+
+    pdf.setDrawColor(20, 20, 20);
+    pdf.setFillColor(20, 20, 20);
+    pdf.setLineCap("round");
+    pdf.setLineWidth(shaftWidth);
+    pdf.line(tailX, tailY, shaftEndX, shaftEndY);
+    pdf.triangle(
+      tipX,
+      tipY,
+      shaftEndX + headWidth * nx,
+      shaftEndY + headWidth * ny,
+      shaftEndX - headWidth * nx,
+      shaftEndY - headWidth * ny,
+      "F"
+    );
+    pdf.setLineCap("butt");
+  }
+
   pdf.save("track-layout.pdf");
 }
 
@@ -485,6 +531,8 @@ const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
 const [measurements, setMeasurements] = useState<Measurement[]>([]);
+const [directionArrow, setDirectionArrow] = useState<DirectionArrow | null>(null);
+const directionArrowDragRef = useRef<{ offsetX: number; offsetY: number } | null>(null);
 const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
 const [measurementSnapPoint, setMeasurementSnapPoint] =
   useState<CanvasPoint | null>(null);
@@ -663,6 +711,16 @@ useEffect(() => {
       }
 
       setSavedTrackSetId(data.trackSetId ?? "");
+
+      if (data.directionArrow && Number.isFinite(Number(data.directionArrow.x)) && Number.isFinite(Number(data.directionArrow.y))) {
+        setDirectionArrow({
+          x: Number(data.directionArrow.x),
+          y: Number(data.directionArrow.y),
+          rotation: Number(data.directionArrow.rotation) || 0,
+        });
+      } else {
+        setDirectionArrow(null);
+      }
 
       setPlacedPieces(
         Array.isArray(data.placedPieces)
@@ -2408,6 +2466,47 @@ function clearSelection() {
     setMovingId(instanceId);
   }
 
+  function addDirectionArrow() {
+    if (readOnly) return;
+
+    setDirectionArrow((current) =>
+      current ?? { x: 50, y: 20, rotation: 0 }
+    );
+    setSaveMessage("");
+  }
+
+  function deleteDirectionArrow() {
+    if (readOnly || !directionArrow) return;
+    setDirectionArrow(null);
+    directionArrowDragRef.current = null;
+    setSaveMessage("");
+  }
+
+  function rotateDirectionArrow(direction: -1 | 1) {
+    if (readOnly || !directionArrow) return;
+    setDirectionArrow((current) =>
+      current
+        ? { ...current, rotation: normaliseRotation(current.rotation + direction * 45) }
+        : current
+    );
+    setSaveMessage("");
+  }
+
+  function startMovingDirectionArrow(event: React.PointerEvent) {
+    if (readOnly || !directionArrow) return;
+    event.stopPropagation();
+    event.preventDefault();
+
+    const point = pointToCanvas(event.clientX, event.clientY);
+    if (!point) return;
+
+    setDirectionArrow((current) => current);
+    directionArrowDragRef.current = {
+      offsetX: point.x - directionArrow.x,
+      offsetY: point.y - directionArrow.y,
+    };
+  }
+
   function recordHistory() {
   setUndoStack((current) => [...current, placedPieces]);
   setRedoStack([]);
@@ -2735,6 +2834,7 @@ async function copyPublicTrack() {
         rostrum,
         trackSetId: selectedSetId,
         placedPieces,
+        directionArrow,
         visibility: "private",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -2788,6 +2888,7 @@ async function saveTrackDesign() {
       rostrum,
       trackSetId: selectedSetId,
       placedPieces,
+      directionArrow,
       visibility: trackVisibility,
       updatedAt: serverTimestamp(),
     };
@@ -2841,6 +2942,22 @@ if (measureMode && measurementStart) {
   if (measurementPoint) {
     setMeasurementCurrent(measurementPoint);
     setMeasurementSnapPoint(hoveredPiece ? measurementPoint : null);
+  }
+}
+
+if (directionArrowDragRef.current && directionArrow) {
+  const point = pointToCanvas(event.clientX, event.clientY);
+  if (point) {
+    const { offsetX, offsetY } = directionArrowDragRef.current;
+    setDirectionArrow((current) =>
+      current
+        ? {
+            ...current,
+            x: Math.min(100, Math.max(0, point.x - offsetX)),
+            y: Math.min(100, Math.max(0, point.y - offsetY)),
+          }
+        : current
+    );
   }
 }
 
@@ -2938,6 +3055,7 @@ recordHistory();
 
 setDraggingPiece(null);
 setMovingId(null);
+directionArrowDragRef.current = null;
 movingIdsRef.current = new Set();
 setDragPreview(null);
 setSnapIndicator(null);
@@ -2953,6 +3071,7 @@ setSnapIndicator(null);
 }, [
   draggingPiece,
   movingId,
+  directionArrow,
   placedPieces,
   measureMode,
   measurementStart,
@@ -3044,7 +3163,8 @@ setSnapIndicator(null);
           safeWidth,
           rostrum,
           placedPieces,
-          pickingList
+          pickingList,
+          directionArrow
         )
       }
       disabled={placedPieces.length === 0}
@@ -3533,6 +3653,46 @@ inventoryIssues.length === 0 ? (
       </div>
     </div>
 
+    <div className="cad-tool-group cad-tool-group-direction">
+      <span className="cad-tool-group-label">Race Direction</span>
+      <div className="cad-tool-group-buttons">
+        <button
+          type="button"
+          className={`direction-arrow-button ${directionArrow ? "active" : ""}`}
+          onClick={addDirectionArrow}
+          disabled={readOnly}
+          title={directionArrow ? "Select the race direction arrow" : "Add a race direction arrow"}
+        >
+          ➜ <span>{directionArrow ? "Arrow placed" : "Add Arrow"}</span>
+        </button>
+        {directionArrow && (
+          <>
+            <button
+              type="button"
+              className="direction-arrow-rotate-button"
+              onClick={() => rotateDirectionArrow(-1)}
+              disabled={readOnly}
+              title="Rotate arrow anti-clockwise 45 degrees"
+            >↺</button>
+            <button
+              type="button"
+              className="direction-arrow-rotate-button"
+              onClick={() => rotateDirectionArrow(1)}
+              disabled={readOnly}
+              title="Rotate arrow clockwise 45 degrees"
+            >↻</button>
+            <button
+              type="button"
+              className="direction-arrow-delete-button"
+              onClick={deleteDirectionArrow}
+              disabled={readOnly}
+              title="Delete race direction arrow"
+            >🗑</button>
+          </>
+        )}
+      </div>
+    </div>
+
     <div className="cad-tool-group cad-tool-group-lock">
       <span className="cad-tool-group-label">Lock</span>
       <div className="cad-tool-group-buttons">
@@ -3605,6 +3765,26 @@ inventoryIssues.length === 0 ? (
               <div className="rostrum-label">ROSTRUM</div>
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
+
+{directionArrow && (
+  <div
+    className="direction-arrow-overlay"
+    style={{
+      left: `${directionArrow.x}%`,
+      top: `${directionArrow.y}%`,
+      transform: `translate(-50%, -50%) rotate(${directionArrow.rotation}deg)`,
+    }}
+    onPointerDown={startMovingDirectionArrow}
+    title="Race direction — drag to move, use the rotate buttons to turn"
+    role="img"
+    aria-label="Race direction arrow"
+  >
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="4" y1="14" x2="76" y2="14" />
+      <polygon points="72,4 98,14 72,24" />
+    </svg>
+  </div>
+)}
 
 {placedPieces.map((piece) => {
 const lengthPercent =
