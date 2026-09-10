@@ -9,18 +9,21 @@ import { ensureUserProfile } from "@/lib/userProfile";
 export default function Header() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
 
       if (!currentUser) {
+        setRole(null);
         setLoading(false);
         return;
       }
 
       try {
-        await ensureUserProfile(currentUser);
+        const profile = await ensureUserProfile(currentUser);
+        setRole(profile.role);
       } catch (error) {
         console.error("Unable to initialise user profile:", error);
       } finally {
@@ -53,6 +56,9 @@ export default function Header() {
           <span className="auth-loading">Loading...</span>
         ) : user ? (
           <>
+            {role === "admin" && (
+              <Link href="/admin" className="nav-button admin-nav-button">Admin</Link>
+            )}
             <span className="user-email">{user.email}</span>
             <button className="login-button" onClick={handleLogout}>Logout</button>
           </>
