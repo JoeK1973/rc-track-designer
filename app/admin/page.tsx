@@ -14,7 +14,12 @@ import {
 } from "firebase/firestore";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
-import { ensureUserProfile, type UserProfile, type UserRole } from "@/lib/userProfile";
+import {
+  ensureUserProfile,
+  canManageUsers,
+  type UserProfile,
+  type UserRole,
+} from "@/lib/userProfile";
 
 type AdminProfile = UserProfile & {
   id: string;
@@ -168,7 +173,7 @@ export default function AdminPage() {
     );
   }
 
-  if (currentProfile?.role !== "admin") {
+  if (!canManageUsers(currentProfile?.role)) {
     return (
       <main className="admin-page">
         <section className="admin-card admin-access-card">
