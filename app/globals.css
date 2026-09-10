@@ -3439,19 +3439,38 @@
 .cad-tool-groups {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(165px, .9fr) minmax(300px, 1.5fr) minmax(95px, .55fr);
+  grid-template-columns: minmax(150px, 1fr) minmax(300px, 1.7fr) minmax(120px, 1fr);
+  grid-template-rows: auto auto;
   gap: 8px;
   align-items: stretch;
 }
 
-/* Race Direction has four controls, so give it a full-width second-row slot
-   instead of allowing the controls to be squeezed/clipped on narrower editors. */
-.cad-tool-group-direction {
+/* Keep the editing tools deliberately tidy: two clear rows.
+   Row 1: Edit | Transform
+   Row 2: Measure | Race Direction | Lock */
+.cad-tool-group-edit {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.cad-tool-group-transform {
   grid-column: 2 / 4;
+  grid-row: 1;
+}
+
+.cad-tool-group-measure {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.cad-tool-group-direction {
+  grid-column: 2;
+  grid-row: 2;
 }
 
 .cad-tool-group-lock {
-  grid-column: 1;
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .cad-tool-group {
@@ -4124,15 +4143,33 @@
   }
 
   .cad-tool-groups {
-    grid-template-columns: minmax(190px, 1fr) minmax(300px, 1.35fr) 100px 90px;
+    grid-template-columns: minmax(135px, 1fr) minmax(280px, 1.7fr) minmax(110px, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .cad-tool-group-edit {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-tool-group-transform {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+
+  .cad-tool-group-measure {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .cad-tool-group-direction {
-    grid-column: 2 / 5;
+    grid-column: 2;
+    grid-row: 2;
   }
 
   .cad-tool-group-lock {
-    grid-column: 1;
+    grid-column: 3;
+    grid-row: 2;
   }
 
   .cad-tool-group button {
@@ -4187,9 +4224,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Keep the race-direction controls inside their own grid cell at this width.
-     The desktop two-row layout above is intentionally collapsed to the normal
-     responsive flow here so it cannot create an off-screen third column. */
+  /* Below desktop width, let the tool groups flow into the responsive grid. */
   .cad-tool-group-direction,
   .cad-tool-group-lock {
     grid-column: auto;
