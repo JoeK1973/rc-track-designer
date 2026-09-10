@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db } from "@/lib/firestore";
 
@@ -14,19 +14,37 @@ export type UserProfile = {
 /**
  * Ensures every authenticated user has a Firestore profile.
  * New profiles are always created with the least-privileged role: user.
- * Existing profiles are left untouched so an admin/clubRep role is never overwritten.
+ * Existing roles are never overwritten.
+ *
+ * If a profile already exists but its displayName is blank, and Firebase
+ * now has a displayName, synchronise that name into Firestore.
  */
 export async function ensureUserProfile(user: User): Promise<UserProfile> {
   const profileRef = doc(db, "profiles", user.uid);
   const snapshot = await getDoc(profileRef);
 
+  const firebaseDisplayName = user.displayName?.trim() ?? "";
+
   if (snapshot.exists()) {
-    return snapshot.data() as UserProfile;
+    const existingProfile = snapshot.data() as UserProfile;
+
+    if (!existingProfile.displayName?.trim() && firebaseDisplayName) {
+      await updateDoc(profileRef, {
+        displayName: firebaseDisplayName,
+      });
+
+      return {
+        ...existingProfile,
+        displayName: firebaseDisplayName,
+      };
+    }
+
+    return existingProfile;
   }
 
   const profile: UserProfile = {
     email: user.email ?? "",
-    displayName: user.displayName ?? "",
+    displayName: firebaseDisplayName,
     role: "user",
     createdAt: serverTimestamp(),
   };
