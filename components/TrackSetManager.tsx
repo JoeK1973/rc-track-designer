@@ -16,6 +16,8 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength, normaliseLength } from "@/lib/formatLength";
+import { ensureUserProfile } from "@/lib/userProfile";
+import type { UserRole } from "@/lib/userProfile";
 
 type TrackPiece = {
   id: string;
@@ -33,6 +35,9 @@ type TrackSet = {
   pieces: TrackPiece[];
   ownerId: string;
   visibility?: TrackVisibility;
+  officialClubTrackSet?: boolean;
+  officialClubTrackSetBy?: string;
+  officialClubTrackSetAt?: unknown;
   createdAt?: { seconds?: number } | null;
 };
 
@@ -106,13 +111,28 @@ export default function TrackSetManager() {
   const [message, setMessage] = useState("");
   const [trackSetSearch, setTrackSetSearch] = useState("");
   const [visibility, setVisibility] = useState<TrackVisibility>("private");
+  const [role, setRole] = useState<UserRole>("user");
+  const [officialClubTrackSet, setOfficialClubTrackSet] = useState(false);
 
   useEffect(() => {
     let unsubscribeSets: (() => void) | undefined;
     let unsubscribePublicSets: (() => void) | undefined;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+
+      if (currentUser) {
+        try {
+          const profile = await ensureUserProfile(currentUser);
+          setRole(profile.role);
+        } catch (error) {
+          console.error("Unable to load user role:", error);
+          setRole("user");
+        }
+      } else {
+        setRole("user");
+        setOfficialClubTrackSet(false);
+      }
 
       if (unsubscribeSets) {
         unsubscribeSets();
@@ -271,6 +291,8 @@ export default function TrackSetManager() {
     setPieces((current) => current.filter((piece) => piece.id !== id));
   }
 
+  const canPublishOfficial = role === "clubRep" || role === "admin";
+
   function resetEditor() {
     setEditingTrackSetId(null);
     setName("");
@@ -280,6 +302,7 @@ export default function TrackSetManager() {
     setLength("");
     setQuantity("1");
     setVisibility("private");
+    setOfficialClubTrackSet(false);
     setMessage("");
   }
 
@@ -292,6 +315,7 @@ export default function TrackSetManager() {
     setLength("");
     setQuantity("1");
     setVisibility(trackSet.visibility ?? "private");
+    setOfficialClubTrackSet(trackSet.officialClubTrackSet === true);
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -318,6 +342,14 @@ export default function TrackSetManager() {
     setMessage("");
 
     try {
+      const existingTrackSet = editingTrackSetId
+        ? trackSets.find((trackSet) => trackSet.id === editingTrackSetId)
+        : undefined;
+      const officialValue = canPublishOfficial
+        ? officialClubTrackSet
+        : existingTrackSet?.officialClubTrackSet === true;
+      const nextVisibility = officialValue ? "public" : visibility;
+
       const trackSetData = {
         name: name.trim(),
         description: description.trim(),
@@ -328,7 +360,19 @@ export default function TrackSetManager() {
           length,
           quantity: quantity === undefined ? 1 : quantity,
         })),
-        visibility,
+        visibility: nextVisibility,
+        officialClubTrackSet: officialValue,
+        ...(officialValue
+          ? {
+              officialClubTrackSetBy: canPublishOfficial
+                ? user.uid
+                : existingTrackSet?.officialClubTrackSetBy ?? user.uid,
+              officialClubTrackSetAt: serverTimestamp(),
+            }
+          : {
+              officialClubTrackSetBy: null,
+              officialClubTrackSetAt: null,
+            }),
       };
 
       if (editingTrackSetId) {
@@ -349,6 +393,7 @@ export default function TrackSetManager() {
       setPieceType("straight");
       setLength("");
       setVisibility("private");
+      setOfficialClubTrackSet(false);
     } catch (error) {
       console.error(error);
       setMessage(
@@ -383,6 +428,11 @@ export default function TrackSetManager() {
   ) {
     if ((trackSet.visibility ?? "private") === nextVisibility) return;
 
+    if (trackSet.officialClubTrackSet === true && nextVisibility === "private") {
+      setMessage("Official club track sets must remain public.");
+      return;
+    }
+
     try {
       await updateDoc(doc(db, "trackSets", trackSet.id), {
         visibility: nextVisibility,
@@ -416,6 +466,9 @@ export default function TrackSetManager() {
           quantity: piece.quantity === undefined ? 1 : piece.quantity,
         })),
         visibility: "private",
+        officialClubTrackSet: false,
+        officialClubTrackSetBy: null,
+        officialClubTrackSetAt: null,
         createdAt: serverTimestamp(),
       });
 
@@ -548,6 +601,7 @@ export default function TrackSetManager() {
                 type="button"
                 className={visibility === "private" ? "active" : ""}
                 onClick={() => setVisibility("private")}
+                disabled={officialClubTrackSet}
               >
                 <span aria-hidden="true">🔒</span> Private
               </button>
@@ -564,6 +618,27 @@ export default function TrackSetManager() {
               </span>
             </div>
           </fieldset>
+
+          {canPublishOfficial && (
+            <fieldset className="track-set-official-picker">
+              <legend>Club publishing</legend>
+              <label className="track-set-official-option">
+                <input
+                  type="checkbox"
+                  checked={officialClubTrackSet}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setOfficialClubTrackSet(checked);
+                    if (checked) setVisibility("public");
+                  }}
+                />
+                <span>Official club track set</span>
+              </label>
+              <p>
+                Mark this inventory as an official club track set. Official club track sets are always public.
+              </p>
+            </fieldset>
+          )}
 
           <div className="piece-entry-heading">
             <h3>Add / update a track piece</h3>
@@ -730,6 +805,9 @@ export default function TrackSetManager() {
                       <span className={`track-set-visibility-badge ${isPublic ? "public" : "private"}`}>
                         {isPublic ? "🌐 Public" : "🔒 Private"}
                       </span>
+                      {trackSet.officialClubTrackSet === true && (
+                        <span className="track-set-official-badge">Official club</span>
+                      )}
                       <div className="track-set-card-actions">
                         <button type="button" onClick={() => beginEditTrackSet(trackSet)}>
                           ✎ Edit
@@ -739,6 +817,7 @@ export default function TrackSetManager() {
                           onClick={() =>
                             changeTrackSetVisibility(trackSet, isPublic ? "private" : "public")
                           }
+                          disabled={trackSet.officialClubTrackSet === true}
                         >
                           {isPublic ? "🔒 Make private" : "🌐 Make public"}
                         </button>
@@ -784,6 +863,9 @@ export default function TrackSetManager() {
                   </div>
                   <div className="track-set-card-meta-row">
                     <span className="track-set-visibility-badge public">🌐 Public</span>
+                    {trackSet.officialClubTrackSet === true && (
+                      <span className="track-set-official-badge">Official club</span>
+                    )}
                     <div className="track-set-card-actions">
                       <button type="button" onClick={() => copyPublicTrackSet(trackSet)}>
                         Copy to my track sets
