@@ -841,7 +841,7 @@ useEffect(() => {
       );
     }
 
-    const connectorRequirements = calculateConnectorRequirements(placedPieces);
+    const connectorRequirements = calculateConnectorRequirements(placedPieces, safeLength, safeWidth);
     const connectorUsage: Array<["t-piece" | "forty-five" | "straight-join", number, string]> = [
       ["t-piece", connectorRequirements.tPiece, "T-Piece"],
       ["forty-five", connectorRequirements.fortyFive, "45° Join"],
@@ -1038,11 +1038,13 @@ function findConnectionNodes(pieces: PlacedPiece[]): ConnectionNode[] {
 }
 
 function getConnectionDirection(
-  connectionEndpoint: ConnectionEndpoint
+  connectionEndpoint: ConnectionEndpoint,
+  trackLengthMetres: number,
+  trackWidthMetres: number
 ): CanvasPoint {
   const centre = {
-    x: (connectionEndpoint.piece.x / 100) * safeLength,
-    y: (connectionEndpoint.piece.y / 100) * safeWidth,
+    x: (connectionEndpoint.piece.x / 100) * trackLengthMetres,
+    y: (connectionEndpoint.piece.y / 100) * trackWidthMetres,
   };
 
   const dx = centre.x - connectionEndpoint.endpoint.x;
@@ -1080,7 +1082,9 @@ function angleBetweenDirections(
 }
 
 function calculateConnectorRequirements(
-  pieces: PlacedPiece[]
+  pieces: PlacedPiece[],
+  trackLengthMetres: number,
+  trackWidthMetres: number
 ): ConnectorRequirements {
   const CONNECTOR_ANGLE_TOLERANCE_DEGREES = 10;
   const requirements: ConnectorRequirements = {
@@ -1107,8 +1111,8 @@ function calculateConnectorRequirements(
       continue;
     }
 
-    const firstDirection = getConnectionDirection(uniquePieces[0]);
-    const secondDirection = getConnectionDirection(uniquePieces[1]);
+    const firstDirection = getConnectionDirection(uniquePieces[0], trackLengthMetres, trackWidthMetres);
+    const secondDirection = getConnectionDirection(uniquePieces[1], trackLengthMetres, trackWidthMetres);
     const angle = angleBetweenDirections(firstDirection, secondDirection);
 
     if (
@@ -1158,7 +1162,11 @@ const PRINT_COLOUR_PALETTE = [
 
 
 
-function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
+function calculatePickingList(
+  pieces: PlacedPiece[],
+  trackLengthMetres: number,
+  trackWidthMetres: number
+): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
   let yellowMarker = 0;
@@ -1197,7 +1205,7 @@ function calculatePickingList(pieces: PlacedPiece[]): PickingListRow[] {
     }
   }
 
-  const connectorRequirements = calculateConnectorRequirements(pieces);
+  const connectorRequirements = calculateConnectorRequirements(pieces, trackLengthMetres, trackWidthMetres);
   const rows: PickingListRow[] = [];
 
   Array.from(straightLengths.entries())
@@ -2351,8 +2359,8 @@ const boundaryViolationIds = useMemo(
 );
 
 const pickingList = useMemo(
-  () => calculatePickingList(placedPieces),
-  [placedPieces]
+  () => calculatePickingList(placedPieces, safeLength, safeWidth),
+  [placedPieces, safeLength, safeWidth]
 );
 
 
