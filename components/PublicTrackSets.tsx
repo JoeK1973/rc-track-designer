@@ -39,7 +39,7 @@ type TrackSet = {
   updatedAt?: { seconds?: number } | null;
 };
 
-type SortOption = "newest" | "oldest" | "name-asc" | "name-desc";
+type SortOption = "newest" | "oldest" | "official-first" | "name-asc" | "name-desc";
 
 function getTimestamp(trackSet: TrackSet) {
   return trackSet.updatedAt?.seconds ?? trackSet.createdAt?.seconds ?? 0;
@@ -101,6 +101,7 @@ export default function PublicTrackSets() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("newest");
+  const [officialOnly, setOfficialOnly] = useState(false);
   const [copyingId, setCopyingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -149,6 +150,7 @@ export default function PublicTrackSets() {
     const searchText = search.trim().toLowerCase();
 
     const filtered = trackSets.filter((trackSet) => {
+      if (officialOnly && trackSet.officialClubTrackSet !== true) return false;
       if (!searchText) return true;
       return (
         trackSet.name.toLowerCase().includes(searchText) ||
@@ -159,11 +161,16 @@ export default function PublicTrackSets() {
 
     return filtered.sort((a, b) => {
       if (sort === "oldest") return getTimestamp(a) - getTimestamp(b);
+      if (sort === "official-first") {
+        const officialDifference = Number(b.officialClubTrackSet === true) - Number(a.officialClubTrackSet === true);
+        if (officialDifference !== 0) return officialDifference;
+        return getTimestamp(b) - getTimestamp(a);
+      }
       if (sort === "name-asc") return a.name.localeCompare(b.name);
       if (sort === "name-desc") return b.name.localeCompare(a.name);
       return getTimestamp(b) - getTimestamp(a);
     });
-  }, [search, sort, trackSets]);
+  }, [officialOnly, search, sort, trackSets]);
 
   async function copyTrackSet(trackSet: TrackSet) {
     if (!user || copyingId) return;
@@ -226,10 +233,9 @@ export default function PublicTrackSets() {
       <section className="public-track-sets-header">
         <div>
           <p className="eyebrow">PUBLIC TRACK SETS</p>
-          <h1>Club track-piece inventories</h1>
+          <h1>Discover public track sets</h1>
           <p>
-            Browse track sets made public by other users. You can copy any public set into My Track Sets;
-            the copy becomes your own independent private inventory.
+            Browse track sets made public by other users. Search by name, description or creator, highlight official club sets, and copy any public set into My Track Sets.
           </p>
         </div>
         <div className="public-track-sets-header-actions">
@@ -251,9 +257,18 @@ export default function PublicTrackSets() {
           <span>Sort</span>
           <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
             <option value="newest">Newest first</option>
+            <option value="official-first">Official club first</option>
             <option value="oldest">Oldest first</option>
             <option value="name-asc">Name A–Z</option>
             <option value="name-desc">Name Z–A</option>
+          </select>
+        </label>
+
+        <label className="public-track-sets-filter">
+          <span>Show</span>
+          <select value={officialOnly ? "official" : "all"} onChange={(event) => setOfficialOnly(event.target.value === "official")}>
+            <option value="all">All public sets</option>
+            <option value="official">Official club sets</option>
           </select>
         </label>
 
