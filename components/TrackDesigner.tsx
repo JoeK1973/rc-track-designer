@@ -98,6 +98,20 @@ function isHorizontal(rotation: number) {
 const MARKER_DIAMETER_METRES = 0.3;
 const MARKER_RADIUS_METRES = MARKER_DIAMETER_METRES / 2;
 
+function sortAvailablePieces(a: Piece, b: Piece) {
+  const typeOrder: Record<Piece["type"], number> = {
+    straight: 0,
+    oval: 1,
+    "yellow-marker": 2,
+    "red-marker": 3,
+  };
+
+  const typeDifference = typeOrder[a.type] - typeOrder[b.type];
+  if (typeDifference !== 0) return typeDifference;
+
+  return Number(b.length || 0) - Number(a.length || 0);
+}
+
 function labelPosition(piece: { x: number; rotation?: number }) {
   if (piece.rotation === undefined || isHorizontal(piece.rotation)) return "above";
   return piece.x < 50 ? "left" : "right";
@@ -3403,7 +3417,7 @@ setSnapIndicator(null);
               )}
 
               <div className="designer-piece-list">
-                {selectedSet?.pieces.map((piece) => (
+                {[...(selectedSet?.pieces ?? [])].sort(sortAvailablePieces).map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>

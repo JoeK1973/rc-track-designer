@@ -99,6 +99,20 @@ function formatInventoryQuantity(quantity?: number) {
   return value === 0 ? "Unlimited" : String(value);
 }
 
+function sortInventoryPieces(a: TrackPiece, b: TrackPiece) {
+  const typeOrder: Record<TrackPiece["type"], number> = {
+    straight: 0,
+    oval: 1,
+    "yellow-marker": 2,
+    "red-marker": 3,
+  };
+
+  const typeDifference = typeOrder[a.type] - typeOrder[b.type];
+  if (typeDifference !== 0) return typeDifference;
+
+  return Number(b.length || 0) - Number(a.length || 0);
+}
+
 type TrackSetManagerProps = {
   mode?: "list" | "editor";
   trackSetId?: string;
@@ -475,11 +489,17 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
   };
 
   const renderInventoryTable = (source: TrackPiece[]) => {
-    const straight = source.filter((piece) => piece.type === "straight");
-    const oval = source.filter((piece) => piece.type === "oval");
-    const markers = source.filter(
-      (piece) => piece.type === "yellow-marker" || piece.type === "red-marker"
-    );
+    const straight = source
+      .filter((piece) => piece.type === "straight")
+      .sort(sortInventoryPieces);
+    const oval = source
+      .filter((piece) => piece.type === "oval")
+      .sort(sortInventoryPieces);
+    const markers = source
+      .filter(
+        (piece) => piece.type === "yellow-marker" || piece.type === "red-marker"
+      )
+      .sort(sortInventoryPieces);
 
     const renderRow = (piece: TrackPiece) => (
       <div className="inventory-table-row" key={piece.id}>
@@ -590,7 +610,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
 
         {pieces.length > 0 && (
           <div className="piece-list">
-            {pieces.map((piece) => (
+            {[...pieces].sort(sortInventoryPieces).map((piece) => (
               <div className="piece-row" key={piece.id}>
                 <div className="piece-row-name">{pieceSymbol(piece)}<span>{pieceLabel(piece.type)}</span></div>
                 <strong>{piece.type === "yellow-marker" || piece.type === "red-marker" ? "—" : formatLength(piece.length)}</strong>
