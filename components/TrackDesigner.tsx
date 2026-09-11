@@ -31,7 +31,13 @@ type Piece = {
   length: number;
   quantity?: number;
 };
-type TrackSet = { id: string; name: string; ownerId: string; pieces: Piece[] };
+type InventoryConnector = {
+  id: string;
+  type: "forty-five" | "t-piece" | "straight-join";
+  length: number;
+  quantity?: number;
+};
+type TrackSet = { id: string; name: string; ownerId: string; pieces: Array<Piece | InventoryConnector> };
 type TrackVisibility = "private" | "public";
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
@@ -781,8 +787,8 @@ useEffect(() => {
   const inventoryIssues = useMemo(() => {
     if (!selectedSet) return [];
 
-    const keyForPiece = (piece: Pick<Piece, "type" | "length">) => {
-      if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+    const keyForPiece = (piece: { type: string; length: number }) => {
+      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
         return piece.type;
       }
 
@@ -835,6 +841,25 @@ useEffect(() => {
       );
     }
 
+    const connectorRequirements = calculateConnectorRequirements(placedPieces);
+    const connectorUsage: Array<["t-piece" | "forty-five" | "straight-join", number, string]> = [
+      ["t-piece", connectorRequirements.tPiece, "T-Piece"],
+      ["forty-five", connectorRequirements.fortyFive, "45° Join"],
+      ["straight-join", connectorRequirements.straightJoin, "Straight Join"],
+    ];
+
+    for (const [key, used, label] of connectorUsage) {
+      if (used <= 0) continue;
+      const available = availableCounts.get(key) ?? 0;
+      if (available >= used) continue;
+
+      issues.push(
+        available === 0
+          ? `${label}: requires ${used}, but your track set inventory has none`
+          : `${label}: requires ${used}, but your track set inventory has ${available}`
+      );
+    }
+
     return issues;
   }, [selectedSet, placedPieces]);
 
@@ -848,7 +873,10 @@ useEffect(() => {
 
     return [...new Set(
       selectedSet.pieces
-        .filter((piece) => piece.type === selectedPiece.type)
+        .filter((piece): piece is Piece =>
+          (piece.type === "straight" || piece.type === "oval" || piece.type === "yellow-marker" || piece.type === "red-marker") &&
+          piece.type === selectedPiece.type
+        )
         .map((piece) => Number(piece.length))
         .filter((length) => Number.isFinite(length) && length > 0)
     )].sort((a, b) => a - b);
@@ -3417,7 +3445,10 @@ setSnapIndicator(null);
               )}
 
               <div className="designer-piece-list">
-                {[...(selectedSet?.pieces ?? [])].sort(sortAvailablePieces).map((piece) => (
+                {[...(selectedSet?.pieces ?? [])]
+                  .filter((piece): piece is Piece => piece.type === "straight" || piece.type === "oval" || piece.type === "yellow-marker" || piece.type === "red-marker")
+                  .sort(sortAvailablePieces)
+                  .map((piece) => (
                   <button className="designer-piece-card draggable-piece" key={piece.id}
                     disabled={readOnly}
                     onPointerDown={(e) => startPaletteDrag(e, piece)}>

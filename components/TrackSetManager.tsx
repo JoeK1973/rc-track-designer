@@ -25,7 +25,7 @@ import type { UserRole } from "@/lib/userProfile";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval" | "yellow-marker" | "red-marker";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker" | "forty-five" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
@@ -46,7 +46,7 @@ type TrackSet = {
 };
 
 function inventoryPieceKey(piece: Pick<TrackPiece, "type" | "length">) {
-  if (piece.type === "yellow-marker" || piece.type === "red-marker") {
+  if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
     return piece.type;
   }
 
@@ -105,6 +105,9 @@ function sortInventoryPieces(a: TrackPiece, b: TrackPiece) {
     oval: 1,
     "yellow-marker": 2,
     "red-marker": 3,
+    "forty-five": 4,
+    "t-piece": 5,
+    "straight-join": 6,
   };
 
   const typeDifference = typeOrder[a.type] - typeOrder[b.type];
@@ -125,7 +128,7 @@ export default function TrackSetManager({ mode = "list", trackSetId }: TrackSetM
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingTrackSetId, setEditingTrackSetId] = useState<string | null>(null);
-  const [pieceType, setPieceType] = useState<"straight" | "oval" | "yellow-marker" | "red-marker">("straight");
+  const [pieceType, setPieceType] = useState<TrackPiece["type"]>("straight");
   const [length, setLength] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [pieces, setPieces] = useState<TrackPiece[]>([]);
@@ -208,10 +211,11 @@ export default function TrackSetManager({ mode = "list", trackSetId }: TrackSetM
 
   function addPiece() {
     const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
+    const isConnectorType = pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join";
     const value = normaliseLength(length);
     const parsedQuantity = Number(quantity);
 
-    if (!isMarker && (!value || value <= 0)) {
+    if (!isMarker && !isConnectorType && (!value || value <= 0)) {
       setMessage("Enter a valid track length greater than zero.");
       return;
     }
@@ -221,7 +225,7 @@ export default function TrackSetManager({ mode = "list", trackSetId }: TrackSetM
       return;
     }
 
-    const pieceLength = value ?? 0;
+    const pieceLength = isMarker || isConnectorType ? 0 : (value ?? 0);
 
     setPieces((current) => {
       const existingIndex = current.findIndex(
@@ -479,27 +483,31 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
     if (type === "straight") return "Straight";
     if (type === "oval") return "Oval end";
     if (type === "yellow-marker") return "Yellow marker";
-    return "Red marker";
+    if (type === "red-marker") return "Red marker";
+    if (type === "forty-five") return "45° Join";
+    if (type === "t-piece") return "T-Piece";
+    return "Straight Join";
   };
+
+  const isMarker = (type: TrackPiece["type"]) =>
+    type === "yellow-marker" || type === "red-marker";
+
+  const isConnector = (type: TrackPiece["type"]) =>
+    type === "forty-five" || type === "t-piece" || type === "straight-join";
 
   const pieceSymbol = (piece: TrackPiece) => {
     if (piece.type === "straight") return <span className="inventory-symbol inventory-symbol-straight" aria-hidden="true" />;
     if (piece.type === "oval") return <span className="inventory-symbol inventory-symbol-oval" aria-hidden="true" />;
-    return <span className={`inventory-symbol inventory-symbol-marker inventory-symbol-${piece.type}`} aria-hidden="true" />;
+    if (isMarker(piece.type)) return <span className={`inventory-symbol inventory-symbol-marker inventory-symbol-${piece.type}`} aria-hidden="true" />;
+    return <span className={`inventory-symbol inventory-symbol-connector inventory-symbol-${piece.type}`} aria-hidden="true">+</span>;
   };
 
   const renderInventoryTable = (source: TrackPiece[]) => {
-    const straight = source
-      .filter((piece) => piece.type === "straight")
-      .sort(sortInventoryPieces);
-    const oval = source
-      .filter((piece) => piece.type === "oval")
-      .sort(sortInventoryPieces);
-    const markers = source
-      .filter(
-        (piece) => piece.type === "yellow-marker" || piece.type === "red-marker"
-      )
-      .sort(sortInventoryPieces);
+    const sorted = [...source].sort(sortInventoryPieces);
+    const straight = sorted.filter((piece) => piece.type === "straight");
+    const oval = sorted.filter((piece) => piece.type === "oval");
+    const markers = sorted.filter((piece) => isMarker(piece.type));
+    const connectors = sorted.filter((piece) => isConnector(piece.type));
 
     const renderRow = (piece: TrackPiece) => (
       <div className="inventory-table-row" key={piece.id}>
@@ -508,9 +516,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
           <span>{pieceLabel(piece.type)}</span>
         </div>
         <div className="inventory-piece-length">
-          {piece.type === "yellow-marker" || piece.type === "red-marker"
-            ? "—"
-            : formatLength(piece.length)}
+          {isMarker(piece.type) || isConnector(piece.type) ? "—" : formatLength(piece.length)}
         </div>
         <div className="inventory-piece-qty">
           {formatInventoryQuantity(piece.quantity)}
@@ -536,6 +542,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
         {renderGroup("Straight pieces", straight)}
         {renderGroup("Oval ends", oval)}
         {renderGroup("Markers", markers)}
+        {renderGroup("Calculated connectors", connectors)}
       </div>
     );
   };
@@ -594,11 +601,14 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
               <option value="oval">Straight line with oval end</option>
               <option value="yellow-marker">Yellow marker</option>
               <option value="red-marker">Red marker</option>
+              <option value="forty-five">45° Join</option>
+              <option value="t-piece">T-Piece</option>
+              <option value="straight-join">Straight Join</option>
             </select>
           </label>
           <label>
             Length (m)
-            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker"} />
+            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join"} />
           </label>
           <label>
             Quantity
@@ -613,7 +623,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
             {[...pieces].sort(sortInventoryPieces).map((piece) => (
               <div className="piece-row" key={piece.id}>
                 <div className="piece-row-name">{pieceSymbol(piece)}<span>{pieceLabel(piece.type)}</span></div>
-                <strong>{piece.type === "yellow-marker" || piece.type === "red-marker" ? "—" : formatLength(piece.length)}</strong>
+                <strong>{isMarker(piece.type) || isConnector(piece.type) ? "—" : formatLength(piece.length)}</strong>
                 <label className="piece-quantity-control">
                   <span>Qty</span>
                   <input type="number" min="0" step="1" value={piece.quantity === undefined ? 1 : piece.quantity} onChange={(event) => updatePieceQuantity(piece.id, event.target.value)} aria-label={`Quantity for ${piece.type} ${piece.length}`} />

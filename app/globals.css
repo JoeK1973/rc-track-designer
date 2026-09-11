@@ -4465,3 +4465,16 @@
   .nav-button{padding:10px 11px}
   .nav-dropdown-menu{min-width:165px}
 }
+
+/* Calculated connector inventory entries are inventory-only; they are not draggable track pieces. */
+.inventory-symbol-connector {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 800;
+  color: var(--muted);
+  background: #f7f9fa;
+}
