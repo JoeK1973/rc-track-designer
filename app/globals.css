@@ -1527,6 +1527,23 @@
 }
 
 /* Track Set Manager tidy layout — scoped to .track-set-manager-v2 */
+/* My Track Sets list layout — full-width inventory with help panel below */
+.track-set-manager-v2.track-set-manager-list-mode {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+}
+
+.track-set-manager-v2.track-set-manager-list-mode .saved-track-sets {
+  width: 100%;
+  min-width: 0;
+}
+
+.track-set-manager-v2.track-set-manager-list-mode .track-set-help-panel {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .track-set-manager-v2 {
   --ts-border: #d8e0e8;
   --ts-muted: #5f7891;

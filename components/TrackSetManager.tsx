@@ -666,7 +666,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
   );
 
   return (
-    <div className="track-set-manager-v2">
+    <div className={`track-set-manager-v2 ${mode === "list" ? "track-set-manager-list-mode" : ""}`}>
       {mode === "editor" ? renderEditor() : (
         <>
           {renderList()}
