@@ -4655,3 +4655,17 @@
     right: 0;
   }
 }
+
+/* Header dropdowns — mobile positioning */
+@media (max-width:800px) {
+  .nav-dropdown-menu {
+    left: 0;
+    transform: translateY(-6px);
+    min-width: 220px;
+  }
+
+  .nav-dropdown:hover .nav-dropdown-menu,
+  .nav-dropdown:focus-within .nav-dropdown-menu {
+    transform: translateY(0);
+  }
+}

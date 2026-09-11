@@ -54,10 +54,46 @@ export default function Header() {
 
       <nav className="header-actions">
         <Link href="/designer" className="nav-button">Designer</Link>
-        <Link href="/track-sets" className="nav-button">Track Sets</Link>
-        <Link href="/public-tracks" className="nav-button">Public Tracks</Link>
-        <Link href="/public-track-sets" className="nav-button">Public Track Sets</Link>
-        <Link href="/account" className="nav-button">My Tracks</Link>
+
+        <div className="nav-dropdown">
+          <Link
+            href="/track-sets"
+            className="nav-button nav-dropdown-trigger"
+            aria-haspopup="true"
+          >
+            Track Sets <span className="nav-dropdown-chevron" aria-hidden="true">⌄</span>
+          </Link>
+          <div className="nav-dropdown-menu" role="menu">
+            <Link href="/track-sets" className="nav-dropdown-item" role="menuitem">
+              <strong>My Track Sets</strong>
+              <span>Manage your track-piece inventories</span>
+            </Link>
+            <Link href="/public-track-sets" className="nav-dropdown-item" role="menuitem">
+              <strong>Public Track Sets</strong>
+              <span>Browse and copy shared track sets</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="nav-dropdown">
+          <Link
+            href="/tracks"
+            className="nav-button nav-dropdown-trigger"
+            aria-haspopup="true"
+          >
+            Tracks <span className="nav-dropdown-chevron" aria-hidden="true">⌄</span>
+          </Link>
+          <div className="nav-dropdown-menu" role="menu">
+            <Link href="/account" className="nav-dropdown-item" role="menuitem">
+              <strong>My Tracks</strong>
+              <span>View and manage your saved designs</span>
+            </Link>
+            <Link href="/public-tracks" className="nav-dropdown-item" role="menuitem">
+              <strong>Public Tracks</strong>
+              <span>Browse shared track designs</span>
+            </Link>
+          </div>
+        </div>
 
         {loading ? (
           <span className="auth-loading">Loading...</span>
