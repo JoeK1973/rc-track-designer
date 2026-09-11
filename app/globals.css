@@ -4357,3 +4357,189 @@
 .qr-share-image { display:block; width:280px; height:280px; margin:22px auto 14px; image-rendering:auto; }
 .qr-share-caption { color:var(--muted); margin:0 0 18px; font-size:14px; }
 @media(max-width:520px){ .public-track-card-footer,.public-track-set-card-footer-actions{display:grid;grid-template-columns:1fr;} .qr-share-image{width:240px;height:240px;} }
+
+
+/* My Track Sets — inventory list / separate editor pages */
+.track-set-manager-v2 .track-set-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 36px 0 18px;
+}
+
+.track-set-manager-v2 .track-set-list-toolbar .section-intro {
+  margin: 0;
+}
+
+.track-set-manager-v2 .create-track-set-button {
+  min-height: 48px;
+  white-space: nowrap;
+  padding-inline: 22px;
+}
+
+.track-set-manager-v2 .track-set-list-page {
+  width: 100%;
+  padding: 30px;
+}
+
+.track-set-manager-v2 .track-set-list-controls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.track-set-manager-v2 .track-set-count {
+  color: var(--ts-muted);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.track-set-manager-v2 .track-set-inventory-list {
+  overflow: hidden;
+  border: 1px solid var(--ts-border);
+  border-radius: 12px;
+}
+
+.track-set-manager-v2 .track-set-inventory-header,
+.track-set-manager-v2 .track-set-inventory-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.25fr) minmax(220px, 1.6fr) 110px 90px 125px 150px;
+  align-items: center;
+  gap: 18px;
+}
+
+.track-set-manager-v2 .track-set-inventory-header {
+  min-height: 46px;
+  padding: 0 18px;
+  background: #f3f6f9;
+  color: #5b7085;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.track-set-manager-v2 .track-set-inventory-row {
+  min-height: 86px;
+  padding: 14px 18px;
+  border-top: 1px solid #e4e9ee;
+  color: var(--ts-text);
+  font-size: 14px;
+}
+
+.track-set-manager-v2 .track-set-inventory-name {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-set-manager-v2 .track-set-inventory-name strong {
+  font-size: 16px;
+}
+
+.track-set-manager-v2 .track-set-inventory-description {
+  color: var(--ts-muted);
+  line-height: 1.4;
+}
+
+.track-set-manager-v2 .track-set-inventory-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.track-set-manager-v2 .track-set-inventory-actions .secondary-button {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+
+.track-set-manager-v2 .track-set-inventory-actions .danger-action {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #f1b7b2;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ts-red);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.track-set-manager-v2 .track-set-help-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 20px 24px;
+  border: 1px solid var(--ts-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ts-muted);
+}
+
+.track-set-manager-v2 .track-set-help-panel strong {
+  color: var(--ts-text);
+  white-space: nowrap;
+}
+
+.track-set-manager-v2 .track-set-editor-page {
+  width: min(900px, 100%);
+  margin: 10px auto 0;
+}
+
+@media (max-width: 1050px) {
+  .track-set-manager-v2 .track-set-inventory-header {
+    display: none;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-row {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px 18px;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-name {
+    grid-column: 1 / -1;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-description {
+    grid-column: 1 / -1;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .track-set-manager-v2 .track-set-list-toolbar,
+  .track-set-manager-v2 .track-set-list-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .track-set-manager-v2 .create-track-set-button {
+    width: 100%;
+  }
+
+  .track-set-manager-v2 .track-set-list-page {
+    padding: 20px;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .track-set-manager-v2 .track-set-inventory-name,
+  .track-set-manager-v2 .track-set-inventory-description,
+  .track-set-manager-v2 .track-set-inventory-actions {
+    grid-column: 1 / -1;
+  }
+
+  .track-set-manager-v2 .track-set-help-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
