@@ -60,6 +60,11 @@ type Measurement = {
   distance: number;
 };
 
+type HistoryState = {
+  placedPieces: PlacedPiece[];
+  measurements: Measurement[];
+};
+
 type DirectionArrow = {
   x: number;
   y: number;
@@ -536,8 +541,8 @@ const directionArrowDragRef = useRef<{ offsetX: number; offsetY: number } | null
 const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
 const [measurementSnapPoint, setMeasurementSnapPoint] =
   useState<CanvasPoint | null>(null);
-const [undoStack, setUndoStack] = useState<PlacedPiece[][]>([]);
-const [redoStack, setRedoStack] = useState<PlacedPiece[][]>([]);
+const [undoStack, setUndoStack] = useState<HistoryState[]>([]);
+const [redoStack, setRedoStack] = useState<HistoryState[]>([]);
 const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
@@ -2508,7 +2513,13 @@ function clearSelection() {
   }
 
   function recordHistory() {
-  setUndoStack((current) => [...current, placedPieces]);
+  setUndoStack((current) => [
+    ...current,
+    {
+      placedPieces,
+      measurements,
+    },
+  ]);
   setRedoStack([]);
 }
 
@@ -2702,8 +2713,12 @@ function undo() {
   const previousState = undoStack[undoStack.length - 1];
 
   setUndoStack((current) => current.slice(0, -1));
-  setRedoStack((current) => [...current, placedPieces]);
-  setPlacedPieces(previousState);
+  setRedoStack((current) => [
+    ...current,
+    { placedPieces, measurements },
+  ]);
+  setPlacedPieces(previousState.placedPieces);
+  setMeasurements(previousState.measurements);
   setSelectedPieceId(null);
   setSelectedPieceIds(new Set());
 }
@@ -2714,8 +2729,12 @@ function redo() {
   const nextState = redoStack[redoStack.length - 1];
 
   setRedoStack((current) => current.slice(0, -1));
-  setUndoStack((current) => [...current, placedPieces]);
-  setPlacedPieces(nextState);
+  setUndoStack((current) => [
+    ...current,
+    { placedPieces, measurements },
+  ]);
+  setPlacedPieces(nextState.placedPieces);
+  setMeasurements(nextState.measurements);
   setSelectedPieceId(null);
 }
 
@@ -3736,6 +3755,8 @@ inventoryIssues.length === 0 ? (
       measurementPoint
     );
 
+    recordHistory();
+
     setMeasurements((current) => [
       ...current,
       {
@@ -3857,6 +3878,8 @@ className={`placed-piece ${piece.type} ${
       measurementStart,
       measurementPoint
     );
+
+    recordHistory();
 
     setMeasurements((current) => [
       ...current,
