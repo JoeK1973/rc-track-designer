@@ -3556,6 +3556,10 @@
 
 .cad-tool-group-edit .cad-tool-group-buttons > button {
   flex: 1 1 0;
+  min-width: 44px;
+  padding: 0 8px;
+  font-size: 20px;
+  line-height: 1;
 }
 
 .cad-tool-group-transform .cad-tool-group-buttons {

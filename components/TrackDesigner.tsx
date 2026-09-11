@@ -3551,7 +3551,7 @@ inventoryIssues.length === 0 ? (
           disabled={readOnly || undoStack.length === 0}
           title="Undo last change"
         >
-          ↶ <span>Undo</span>
+          ↶
         </button>
 
         <button
@@ -3561,7 +3561,7 @@ inventoryIssues.length === 0 ? (
           disabled={readOnly || redoStack.length === 0}
           title="Redo last undone change"
         >
-          ↷ <span>Redo</span>
+          ↷
         </button>
 
         <button
@@ -3571,7 +3571,7 @@ inventoryIssues.length === 0 ? (
           disabled={readOnly || selectedPieceIds.size === 0}
           title="Delete selected piece(s)"
         >
-          🗑 <span>Delete</span>
+          🗑
         </button>
       </div>
     </div>
@@ -4304,7 +4304,7 @@ className={`placed-piece ${piece.type} ${
                 <h3>Actions</h3>
                 <div className="inspector-actions">
                   <button type="button" className="duplicate-piece-button" onClick={duplicateSelected} disabled={readOnly || selectedPieceIds.size === 0}>⧉ <span>Duplicate</span></button>
-                  <button type="button" className="delete-piece-button" onClick={deleteSelected} disabled={readOnly || selectedPieceIds.size === 0}>🗑 <span>Delete</span></button>
+                  <button type="button" className="delete-piece-button" onClick={deleteSelected} disabled={readOnly || selectedPieceIds.size === 0}>🗑</button>
                   <button type="button" className="lock-piece-button" onClick={toggleLockSelected} disabled={readOnly || selectedPieceIds.size === 0}>{selectedPiece.locked ? "🔓" : "🔒"} <span>{selectedPiece.locked ? "Unlock" : "Lock"}</span></button>
                 </div>
               </div>
