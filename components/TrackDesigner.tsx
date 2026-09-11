@@ -526,234 +526,245 @@ function exportTrackLayoutPdf(
   pdf.save("track-layout.pdf");
 }
 
-type GeneratorStyle = "fast" | "flowing" | "technical" | "overtaking";
 
-type GeneratorVector = { dx: number; dy: number; angle: number; length: number };
-type GeneratorCandidate = {
-  pieces: PlacedPiece[];
-  score: number;
-  cornerCount: number;
-  longestStraight: number;
-  boundingWidth: number;
-  boundingHeight: number;
-};
+type GeneratorStyle = "flowing" | "technical" | "fast" | "overtaking";
+type GeneratorSegment = { length: number; angle: number };
+type GeneratorChain = { start: CanvasPoint; segments: GeneratorSegment[]; capEnd?: boolean };
 
-const GENERATOR_ANGLES = [0, 45, 90, 135];
+const GENERATOR_STYLES: Array<{ id: GeneratorStyle; label: string; description: string }> = [
+  { id: "flowing", label: "Flowing", description: "Longer rhythm sections and progressive corners" },
+  { id: "technical", label: "Technical", description: "Linked corners, chicanes and short sections" },
+  { id: "fast", label: "Fast", description: "Long acceleration runs and fewer direction changes" },
+  { id: "overtaking", label: "Overtaking", description: "Braking zones and multiple passing opportunities" },
+];
 
-function generatorRandom(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state += 0x6d2b79f5;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function generatorShuffle<T>(items: T[], random: () => number) {
-  const copy = items.slice();
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function generatorTurnAngle(first: GeneratorVector, second: GeneratorVector) {
-  return Math.abs(((second.angle - first.angle + 540) % 360) - 180);
-}
-
-function generatorStyleWeight(style: GeneratorStyle, length: number, maxLength: number) {
-  const ratio = maxLength > 0 ? length / maxLength : 0;
-  if (style === "fast") return 0.3 + ratio * 3;
-  if (style === "overtaking") return 0.4 + ratio * 2.6;
-  if (style === "technical") return 2.5 - ratio * 1.8;
-  return 0.9 + ratio * 1.4;
-}
-
-function generatorDirectionWeight(style: GeneratorStyle, angle: number) {
-  const a = angle % 180;
-  if (style === "fast") return a === 0 ? 3.4 : a === 90 ? 1.7 : 0.7;
-  if (style === "overtaking") return a === 0 ? 3.2 : a === 90 ? 2.0 : 0.8;
-  if (style === "technical") return a === 45 || a === 135 ? 2.4 : 1.2;
-  return a === 45 || a === 135 ? 2.5 : 1.5;
-}
-
-function weightedChoice<T>(items: T[], weights: number[], random: () => number) {
-  const total = weights.reduce((sum, value) => sum + Math.max(0, value), 0);
-  if (total <= 0) return items[Math.floor(random() * items.length)];
-  let target = random() * total;
-  for (let i = 0; i < items.length; i += 1) {
-    target -= Math.max(0, weights[i]);
-    if (target <= 0) return items[i];
-  }
-  return items[items.length - 1];
-}
-
-function rotateGeneratorPoint(point: CanvasPoint, angle: number): CanvasPoint {
+function rotateVector(length: number, angle: number) {
   const radians = (angle * Math.PI) / 180;
-  return {
-    x: point.x * Math.cos(radians) - point.y * Math.sin(radians),
-    y: point.x * Math.sin(radians) + point.y * Math.cos(radians),
-  };
+  return { x: Math.cos(radians) * length, y: Math.sin(radians) * length };
 }
 
-function buildGeneratorCandidate(
+function traceGeneratorChain(chain: GeneratorChain): CanvasPoint[] {
+  const points = [{ ...chain.start }];
+  let current = { ...chain.start };
+  for (const segment of chain.segments) {
+    const vector = rotateVector(segment.length, segment.angle);
+    current = { x: current.x + vector.x, y: current.y + vector.y };
+    points.push(current);
+  }
+  return points;
+}
+
+function mirrorGeneratorChains(chains: GeneratorChain[], width: number): GeneratorChain[] {
+  return chains.map((chain) => ({
+    ...chain,
+    start: { x: width - chain.start.x, y: chain.start.y },
+    segments: chain.segments.map((segment) => ({
+      ...segment,
+      angle: normaliseRotation(180 - segment.angle),
+    })),
+  }));
+}
+
+/*
+ * These are deliberately barrier layouts, not racing-line loops.
+ * The car drives through the open space between the barrier chains.
+ * A generated design therefore contains open-ended infield walls and
+ * perimeter sections rather than enclosing the infield in another loop.
+ */
+function getGeneratorTemplate(style: GeneratorStyle, length: number, width: number): GeneratorChain[] {
+  const scale = Math.min(length / 28, width / 16);
+  const p = (x: number, y: number) => ({ x: (x / 28) * length, y: (y / 16) * width });
+  const chain = (start: [number, number], segments: GeneratorSegment[], capEnd = false): GeneratorChain => ({
+    start: p(start[0], start[1]),
+    segments: segments.map((item) => ({ ...item, length: item.length * scale })),
+    capEnd,
+  });
+
+  // The outer barrier is open on the left. This is important: it is the edge
+  // of the usable floor, not an enclosed racing surface. The infield walls
+  // enter through that opening (or from the opposite side) and stop in the
+  // infield, leaving the racing space accessible around their ends.
+  const outer = chain([1, 2], [
+    { length: 4, angle: 0 }, { length: 4, angle: 0 }, { length: 4, angle: 0 },
+    { length: 4, angle: 0 }, { length: 4, angle: 0 }, { length: 4, angle: 0 },
+    { length: 4, angle: 90 }, { length: 4, angle: 90 }, { length: 4, angle: 90 },
+    { length: 4, angle: 180 }, { length: 4, angle: 180 }, { length: 4, angle: 180 },
+    { length: 4, angle: 180 }, { length: 4, angle: 180 }, { length: 4, angle: 180 },
+    { length: 4, angle: 270 }, { length: 4, angle: 270 },
+  ]);
+
+  if (style === "fast") {
+    return [
+      outer,
+      chain([2, 5], [
+        { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 3.5, angle: 45 },
+        { length: 2, angle: 315 }, { length: 4, angle: 0 },
+      ], true),
+      chain([24, 6], [
+        { length: 4, angle: 180 }, { length: 2, angle: 225 }, { length: 3.5, angle: 180 },
+      ], true),
+    ];
+  }
+
+  if (style === "technical") {
+    return [
+      outer,
+      chain([1, 5], [
+        { length: 2.5, angle: 0 }, { length: 1.5, angle: 45 }, { length: 1.5, angle: 135 },
+        { length: 2, angle: 0 }, { length: 1.5, angle: 315 }, { length: 1.5, angle: 45 },
+        { length: 2, angle: 0 }, { length: 1.5, angle: 135 },
+      ], true),
+      chain([10, 3], [
+        { length: 2, angle: 0 }, { length: 1.5, angle: 90 }, { length: 2, angle: 180 },
+        { length: 1.5, angle: 90 }, { length: 2.5, angle: 0 }, { length: 1.5, angle: 270 },
+        { length: 2, angle: 180 },
+      ], true),
+      chain([18, 12], [
+        { length: 2.5, angle: 180 }, { length: 1.5, angle: 225 }, { length: 1.5, angle: 315 },
+        { length: 2, angle: 180 }, { length: 1.5, angle: 90 }, { length: 2.5, angle: 180 },
+      ], true),
+    ];
+  }
+
+  if (style === "overtaking") {
+    return [
+      outer,
+      chain([1, 5], [
+        { length: 4, angle: 0 }, { length: 2, angle: 90 }, { length: 3.5, angle: 180 },
+        { length: 1.5, angle: 135 }, { length: 3, angle: 0 },
+      ], true),
+      chain([9, 3], [
+        { length: 5, angle: 0 }, { length: 2, angle: 90 }, { length: 4, angle: 180 },
+        { length: 2, angle: 270 }, { length: 3.5, angle: 0 },
+      ], true),
+      chain([20, 11], [
+        { length: 4, angle: 180 }, { length: 1.5, angle: 225 }, { length: 2.5, angle: 270 },
+        { length: 3.5, angle: 180 },
+      ], true),
+    ];
+  }
+
+  // Flowing: long, offset infield walls create a continuous rhythm without
+  // boxing the middle of the track into a separate loop.
+  return [
+    outer,
+    chain([1, 5], [
+      { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 3.5, angle: 45 },
+      { length: 2, angle: 135 }, { length: 3.5, angle: 180 },
+    ], true),
+    chain([12, 4], [
+      { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 2.5, angle: 90 },
+      { length: 3.5, angle: 180 }, { length: 1.5, angle: 225 },
+    ], true),
+    chain([20, 12], [
+      { length: 4, angle: 180 }, { length: 1.5, angle: 135 }, { length: 2.5, angle: 90 },
+      { length: 3.5, angle: 0 },
+    ], true),
+  ];
+}
+
+function generateBarrierPieces(
   style: GeneratorStyle,
-  inventory: Piece[],
+  selectedSet: TrackSet,
   trackLength: number,
   trackWidth: number,
   seed: number
-): GeneratorCandidate | null {
-  const random = generatorRandom(seed);
-  const grouped = new Map<number, { piece: Piece; quantity: number }>();
-  for (const piece of inventory) {
-    if (piece.type !== "straight" || Number(piece.length) <= 0) continue;
-    const length = Number(piece.length);
-    const quantity = piece.quantity === undefined ? 1 : Number(piece.quantity);
-    const existing = grouped.get(length);
-    if (existing) {
-      existing.quantity = existing.quantity === 0 || quantity === 0 ? 0 : existing.quantity + Math.max(0, quantity);
-    } else {
-      grouped.set(length, { piece, quantity: Math.max(0, quantity) });
+): PlacedPiece[] {
+  const physical = selectedSet.pieces.filter(
+    (piece): piece is Piece => piece.type === "straight" || piece.type === "oval"
+  );
+  const straights = physical.filter((piece) => piece.type === "straight");
+  const ovals = physical.filter((piece) => piece.type === "oval");
+  if (straights.length === 0) return [];
+
+  const lengthCounts = new Map<number, number>();
+  for (const piece of straights) {
+    const q = piece.quantity === undefined ? 1 : Number(piece.quantity);
+    if (q === 0) lengthCounts.set(Number(piece.length), Number.POSITIVE_INFINITY);
+    else if (Number.isFinite(q) && q > 0) lengthCounts.set(Number(piece.length), (lengthCounts.get(Number(piece.length)) ?? 0) + Math.floor(q));
+  }
+  const availableLengths = [...lengthCounts.keys()].sort((a, b) => b - a);
+  if (!availableLengths.length) return [];
+
+  // A small deterministic variation means repeated generation produces different
+  // layouts while the style still controls the character of the circuit.
+  const variant = Math.abs(seed) % 3;
+  let chains = getGeneratorTemplate(style, trackLength, trackWidth);
+  if (variant === 1) {
+    chains = chains.map((item, index) => index === 0 ? item : {
+      ...item,
+      start: {
+        x: Math.max(0.5, Math.min(trackLength - 0.5, item.start.x + (index % 2 ? 0.45 : -0.35))),
+        y: Math.max(0.5, Math.min(trackWidth - 0.5, item.start.y + (index % 2 ? 0.3 : -0.25))),
+      },
+    });
+  }
+  if (variant === 2) {
+    chains = chains.map((item, index) => index === 0 ? item : {
+      ...item,
+      start: { x: item.start.x, y: trackWidth - item.start.y },
+      segments: item.segments.map((segment) => ({ ...segment, angle: normaliseRotation(-segment.angle) })),
+    });
+  }
+
+  const result: PlacedPiece[] = [];
+  const useCount = new Map<number, number>();
+  const canUse = (len: number) => (lengthCounts.get(len) ?? 0) === Number.POSITIVE_INFINITY || (useCount.get(len) ?? 0) < (lengthCounts.get(len) ?? 0);
+  const consume = (len: number) => useCount.set(len, (useCount.get(len) ?? 0) + 1);
+
+  const addSegment = (start: CanvasPoint, end: CanvasPoint, preferredLength: number) => {
+    const angle = normaliseRotation((Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI);
+    const actual = Math.hypot(end.x - start.x, end.y - start.y);
+    let chosen = availableLengths.find((candidate) => canUse(candidate) && Math.abs(candidate - actual) < 0.35);
+    if (chosen === undefined) chosen = availableLengths.find((candidate) => canUse(candidate) && Math.abs(candidate - preferredLength) < 0.6);
+    if (chosen === undefined) chosen = availableLengths.find((candidate) => canUse(candidate));
+    if (chosen === undefined) return false;
+
+    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+    const half = chosen / 2;
+    const vec = rotateVector(half, angle);
+    const clampedMid = {
+      x: Math.max(chosen / 2 + 0.05, Math.min(trackLength - chosen / 2 - 0.05, mid.x)),
+      y: Math.max(chosen / 2 + 0.05, Math.min(trackWidth - chosen / 2 - 0.05, mid.y)),
+    };
+    const source = straights.find((piece) => Number(piece.length) === chosen) ?? straights[0];
+    result.push({ ...source, instanceId: `generated-${seed}-${result.length}`, x: (clampedMid.x / trackLength) * 100, y: (clampedMid.y / trackWidth) * 100, rotation: angle });
+    consume(chosen);
+    return true;
+  };
+
+  for (const chain of chains) {
+    const points = traceGeneratorChain(chain);
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const start = points[i];
+      const end = points[i + 1];
+      if (start.x < 0 || start.x > trackLength || start.y < 0 || start.y > trackWidth || end.x < 0 || end.x > trackLength || end.y < 0 || end.y > trackWidth) continue;
+      addSegment(start, end, chain.segments[i]?.length ?? 2);
     }
   }
 
-  // Build a pool of physical straight pieces that can be used in opposite
-  // pairs. Opposite pairs are the key to guaranteeing a closed lap. Multiple
-  // inventory rows of the same length are combined before pairing.
-  const pairPool: Array<{ piece: Piece; length: number }> = [];
-  for (const [length, item] of grouped.entries()) {
-    const pairs = item.quantity === 0 ? 8 : Math.floor(item.quantity / 2);
-    for (let i = 0; i < pairs; i += 1) pairPool.push({ piece: item.piece, length });
-  }
-  if (pairPool.length < 4) return null;
-
-  const maxPairs = Math.min(9, pairPool.length);
-  const minPairs = style === "fast" ? 4 : style === "flowing" ? 5 : style === "technical" ? 6 : 5;
-  if (maxPairs < minPairs) return null;
-  const pairCount = minPairs + Math.floor(random() * (maxPairs - minPairs + 1));
-  const pool = pairPool.slice();
-  const selectedPairs: Array<{ piece: Piece; length: number }> = [];
-  const maxLength = Math.max(...pool.map((item) => item.length));
-
-  while (selectedPairs.length < pairCount && pool.length) {
-    const chosen = weightedChoice(pool, pool.map((item) => generatorStyleWeight(style, item.length, maxLength)), random);
-    selectedPairs.push(chosen);
-    pool.splice(pool.indexOf(chosen), 1);
-  }
-  if (selectedPairs.length < minPairs) return null;
-
-  const vectors: GeneratorVector[] = [];
-  for (const pair of selectedPairs) {
-    const angle = weightedChoice(GENERATOR_ANGLES, GENERATOR_ANGLES.map((candidate) => generatorDirectionWeight(style, candidate)), random);
-    const radians = (angle * Math.PI) / 180;
-    vectors.push({ dx: Math.cos(radians) * pair.length, dy: Math.sin(radians) * pair.length, angle, length: pair.length });
-    vectors.push({ dx: -Math.cos(radians) * pair.length, dy: -Math.sin(radians) * pair.length, angle: (angle + 180) % 360, length: pair.length });
-  }
-
-  const ordered = generatorShuffle(vectors, random);
-  for (let i = 0; i < ordered.length; i += 1) {
-    if (Math.abs(generatorTurnAngle(ordered[i], ordered[(i + 1) % ordered.length]) - 180) < 1) return null;
-  }
-
-  const points: CanvasPoint[] = [{ x: 0, y: 0 }];
-  for (const vector of ordered) {
-    const previous = points[points.length - 1];
-    points.push({ x: previous.x + vector.dx, y: previous.y + vector.dy });
-  }
-  const closure = points[points.length - 1];
-  if (Math.hypot(closure.x, closure.y) > 0.0001) return null;
-  points.pop();
-
-  let bestFit: { points: CanvasPoint[]; vectors: GeneratorVector[]; width: number; height: number } | null = null;
-  for (const rotation of [0, 90]) {
-    const rotatedPoints = points.map((point) => rotateGeneratorPoint(point, rotation));
-    const minX = Math.min(...rotatedPoints.map((point) => point.x));
-    const maxX = Math.max(...rotatedPoints.map((point) => point.x));
-    const minY = Math.min(...rotatedPoints.map((point) => point.y));
-    const maxY = Math.max(...rotatedPoints.map((point) => point.y));
-    const width = maxX - minX;
-    const height = maxY - minY;
-    if (width <= trackLength - 0.6 && height <= trackWidth - 0.6) {
-      const fit = {
-        points: rotatedPoints,
-        vectors: ordered.map((vector) => {
-          const rotatedVector = rotateGeneratorPoint({ x: vector.dx, y: vector.dy }, rotation);
-          return { ...vector, dx: rotatedVector.x, dy: rotatedVector.y, angle: (vector.angle + rotation) % 360 };
-        }),
-        width,
-        height,
-      };
-      const fill = (width / trackLength) * (height / trackWidth);
-      if (!bestFit || fill > (bestFit.width / trackLength) * (bestFit.height / trackWidth)) bestFit = fit;
-    }
-  }
-  if (!bestFit) return null;
-
-  const minX = Math.min(...bestFit.points.map((point) => point.x));
-  const maxX = Math.max(...bestFit.points.map((point) => point.x));
-  const minY = Math.min(...bestFit.points.map((point) => point.y));
-  const maxY = Math.max(...bestFit.points.map((point) => point.y));
-  const translateX = (trackLength - (minX + maxX)) / 2;
-  const translateY = (trackWidth - (minY + maxY)) / 2;
-  const translatedPoints = bestFit.points.map((point) => ({ x: point.x + translateX, y: point.y + translateY }));
-  const segments = bestFit.vectors.map((vector, index) => ({ start: translatedPoints[index], end: translatedPoints[(index + 1) % translatedPoints.length], vector }));
-
-  for (let i = 0; i < segments.length; i += 1) {
-    for (let j = i + 1; j < segments.length; j += 1) {
-      const adjacent = j === i + 1 || (i === 0 && j === segments.length - 1);
-      if (adjacent) continue;
-      if (segmentsIntersect(segments[i].start, segments[i].end, segments[j].start, segments[j].end)) return null;
-      if (segmentDistance(segments[i].start, segments[i].end, segments[j].start, segments[j].end) < 0.48) return null;
+  // Cap a few open-ended infield walls with oval pieces when the inventory has them.
+  // This matches the physical layouts in which a barrier terminates with a rounded end.
+  const ovalSource = ovals.find((piece) => {
+    const q = piece.quantity === undefined ? 1 : Number(piece.quantity);
+    return q === 0 || q > 0;
+  });
+  if (ovalSource) {
+    const q = ovalSource.quantity === undefined ? 1 : Number(ovalSource.quantity);
+    const capCount = q === 0 ? 3 : Math.min(3, Math.floor(q));
+    let added = 0;
+    for (const chain of chains.slice(1)) {
+      if (added >= capCount || !chain.capEnd) continue;
+      const points = traceGeneratorChain(chain);
+      const end = points[points.length - 1];
+      const previous = points[points.length - 2];
+      const angle = normaliseRotation((Math.atan2(end.y - previous.y, end.x - previous.x) * 180) / Math.PI);
+      result.push({ ...ovalSource, instanceId: `generated-oval-${seed}-${added}`, x: (end.x / trackLength) * 100, y: (end.y / trackWidth) * 100, rotation: angle });
+      added += 1;
     }
   }
 
-  const pieces: PlacedPiece[] = segments.map((segment, index) => ({
-    id: `straight-${segment.vector.length}-${index}`,
-    instanceId: `generated-${Date.now()}-${seed}-${index}`,
-    type: "straight",
-    length: segment.vector.length,
-    x: (((segment.start.x + segment.end.x) / 2) / trackLength) * 100,
-    y: (((segment.start.y + segment.end.y) / 2) / trackWidth) * 100,
-    rotation: segment.vector.angle,
-  }));
-
-  const turns = ordered.map((vector, index) => generatorTurnAngle(vector, ordered[(index + 1) % ordered.length]));
-  const cornerCount = turns.filter((angle) => angle >= 1).length;
-  const ninetyPlus = turns.filter((angle) => angle >= 90).length;
-  const shallow = turns.filter((angle) => angle > 0 && angle <= 45).length;
-  const longestStraight = Math.max(...pieces.map((piece) => piece.length));
-  const averageStraight = pieces.reduce((sum, piece) => sum + piece.length, 0) / pieces.length;
-  const fill = (bestFit.width / trackLength) * (bestFit.height / trackWidth);
-
-  const polygonArea = Math.abs(translatedPoints.reduce((sum, point, index) => {
-    const next = translatedPoints[(index + 1) % translatedPoints.length];
-    return sum + point.x * next.y - next.x * point.y;
-  }, 0)) / 2;
-  const compactness = polygonArea / Math.max(0.1, bestFit.width * bestFit.height);
-
-  let score = fill * 12 + averageStraight + compactness;
-  if (style === "fast") score += longestStraight * 4.5 - cornerCount * 2.2 - ninetyPlus * 1.4 + shallow * 0.4;
-  if (style === "flowing") score += longestStraight * 2 + shallow * 2.7 + (cornerCount - ninetyPlus) * 0.9 - Math.abs(compactness - 0.58) * 5;
-  if (style === "technical") score += cornerCount * 3 + ninetyPlus * 2 + pieces.length * 0.9 - longestStraight * 1.1 - compactness * 2.5;
-  if (style === "overtaking") score += longestStraight * 4.8 + ninetyPlus * 2.2 - cornerCount * 0.6 + fill * 2;
-  score += random() * 2.5;
-
-  return { pieces, score, cornerCount, longestStraight, boundingWidth: bestFit.width, boundingHeight: bestFit.height };
-}
-
-function generateTrackFromInventory(style: GeneratorStyle, inventory: Piece[], trackLength: number, trackWidth: number): GeneratorCandidate | null {
-  const candidates: GeneratorCandidate[] = [];
-  const baseSeed = Date.now() ^ Math.floor(Math.random() * 1000000);
-  for (let attempt = 0; attempt < 1200; attempt += 1) {
-    const candidate = buildGeneratorCandidate(style, inventory, trackLength, trackWidth, baseSeed + attempt * 7919);
-    if (candidate) candidates.push(candidate);
-  }
-  if (!candidates.length) return null;
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates[Math.floor(Math.random() * Math.min(10, candidates.length))];
+  return result;
 }
 
 export default function TrackDesigner() {
@@ -796,6 +807,10 @@ const [measurementSnapPoint, setMeasurementSnapPoint] =
 const [undoStack, setUndoStack] = useState<HistoryState[]>([]);
 const [redoStack, setRedoStack] = useState<HistoryState[]>([]);
 const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
+const [generatorOpen, setGeneratorOpen] = useState(false);
+const [generatorStyle, setGeneratorStyle] = useState<GeneratorStyle>("flowing");
+const [generatorMessage, setGeneratorMessage] = useState("");
+const generatorSeedRef = useRef(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
@@ -806,10 +821,6 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [generatorOpen, setGeneratorOpen] = useState(false);
-  const [generatorStyle, setGeneratorStyle] = useState<GeneratorStyle>("flowing");
-  const [generatorMessage, setGeneratorMessage] = useState("");
-  const [generatorLastResult, setGeneratorLastResult] = useState<GeneratorCandidate | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -1020,6 +1031,38 @@ useEffect(() => {
     () => trackSets.find((set) => set.id === selectedSetId),
     [trackSets, selectedSetId]
   );
+
+  function generateTrack() {
+    if (readOnly || !selectedSet) {
+      setGeneratorMessage("Select a Track Set before generating a track.");
+      return;
+    }
+
+    generatorSeedRef.current += 1;
+    const generated = generateBarrierPieces(
+      generatorStyle,
+      selectedSet,
+      safeLength,
+      safeWidth,
+      generatorSeedRef.current
+    );
+
+    if (generated.length < 8) {
+      setGeneratorMessage("There are not enough straight pieces in this Track Set to generate a layout.");
+      return;
+    }
+
+    recordHistory();
+    setPlacedPieces(generated);
+    setSelectedPieceId(null);
+    setSelectedPieceIds(new Set());
+    setMeasurements([]);
+    setDirectionArrow(null);
+    setSaveMessage("");
+    setGeneratorMessage(
+      `${GENERATOR_STYLES.find((item) => item.id === generatorStyle)?.label ?? "Track"} layout generated from your available pieces. The open infield is intentional: the car travels through the space between the barrier pieces.`
+    );
+  }
 
   const inventoryIssues = useMemo(() => {
     if (!selectedSet) return [];
@@ -2598,29 +2641,6 @@ const pickingList = useMemo(
 );
 
 
-function generateTrack() {
-  if (readOnly || !selectedSet) return;
-
-  const physicalInventory = selectedSet.pieces.filter((piece): piece is Piece => piece.type === "straight");
-  const generated = generateTrackFromInventory(generatorStyle, physicalInventory, safeLength, safeWidth);
-
-  if (!generated) {
-    setGeneratorLastResult(null);
-    setGeneratorMessage(`I couldn't find a valid ${generatorStyle} circuit from the available straight pieces within ${formatLength(safeLength)} × ${formatLength(safeWidth)}. Try a larger area or a Track Set with more straight pieces.`);
-    return;
-  }
-
-  recordHistory();
-  setPlacedPieces(generated.pieces);
-  setMeasurements([]);
-  setDirectionArrow(null);
-  setSelectedPieceId(null);
-  setSelectedPieceIds(new Set());
-  setGeneratorLastResult(generated);
-  setGeneratorMessage(`${generatorStyle[0].toUpperCase()}${generatorStyle.slice(1)} circuit generated with ${generated.pieces.length} pieces. Generate again for another layout, or edit this one normally.`);
-  setSettingsOpen(false);
-}
-
 function selectNextValidationIssue() {
   if (disconnectedEndpoints.length === 0) return;
 
@@ -3572,9 +3592,15 @@ setSnapIndicator(null);
     {!readOnly && (
       <button
         type="button"
-        className="generate-track-button"
+        className="save-design-button"
         onClick={() => setGeneratorOpen((open) => !open)}
-        style={{ height: "50px", boxSizing: "border-box" }}
+        style={{
+          height: "50px",
+          boxSizing: "border-box",
+          background: generatorOpen ? "#111827" : "#2563eb",
+          borderColor: generatorOpen ? "#111827" : "#1d4ed8",
+        }}
+        title="Generate an RC track using the selected Track Set"
       >
         ✨ Generate Track
       </button>
@@ -3598,44 +3624,6 @@ setSnapIndicator(null);
     {saveMessage}
   </p>
 )}
-
-      {generatorOpen && !readOnly && (
-        <section className="track-generator-panel">
-          <div className="track-generator-header">
-            <div>
-              <p className="eyebrow">P3 · TRACK GENERATOR</p>
-              <h2>Generate a real RC racing circuit</h2>
-              <p>Creates an irregular, closed and non-crossing circuit from your actual straight-piece inventory. The generator uses different layout preferences for Fast, Flowing, Technical and Overtaking rather than drawing a fixed rectangle.</p>
-            </div>
-            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close track generator">×</button>
-          </div>
-          <div className="track-generator-styles">
-            {([
-              ["fast", "Fast", "Long straights and fewer major direction changes"],
-              ["flowing", "Flowing", "Rhythmical corners and smoother direction changes"],
-              ["technical", "Technical", "More corners, shorter sections and complex sequences"],
-              ["overtaking", "Overtaking", "Long acceleration zones into heavy braking corners"],
-            ] as const).map(([value, label, description]) => (
-              <button key={value} type="button" className={generatorStyle === value ? "active" : ""} onClick={() => { setGeneratorStyle(value); setGeneratorMessage(""); }}>
-                <strong>{label}</strong><span>{description}</span>
-              </button>
-            ))}
-          </div>
-          {generatorLastResult && (
-            <div className="track-generator-stats">
-              <span><strong>{generatorLastResult.pieces.length}</strong> pieces</span>
-              <span><strong>{formatLength(generatorLastResult.longestStraight)}</strong> longest straight</span>
-              <span><strong>{generatorLastResult.cornerCount}</strong> direction changes</span>
-              <span><strong>{formatLength(generatorLastResult.boundingWidth)} × {formatLength(generatorLastResult.boundingHeight)}</strong> footprint</span>
-            </div>
-          )}
-          <div className="track-generator-actions">
-            <span>Area: {formatLength(safeLength)} × {formatLength(safeWidth)} · Track Set: {selectedSet.name}</span>
-            <button type="button" className="primary-button" onClick={generateTrack}>✨ Generate {generatorStyle} track</button>
-          </div>
-          {generatorMessage && <p className="track-generator-message">{generatorMessage}</p>}
-        </section>
-      )}
 
       {settingsOpen && (
         <section className="designer-settings-panel">
@@ -3706,6 +3694,79 @@ setSnapIndicator(null);
               </fieldset>
             )}
           </div>
+        </section>
+      )}
+
+      {generatorOpen && !readOnly && (
+        <section
+          style={{
+            margin: "14px 0 18px",
+            padding: "18px",
+            border: "1px solid #dbe3ee",
+            borderRadius: "14px",
+            background: "#f8fafc",
+            boxShadow: "0 5px 18px rgba(15, 23, 42, 0.06)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "20px", alignItems: "flex-start" }}>
+            <div>
+              <p className="eyebrow">P3 · TRACK GENERATOR</p>
+              <h2 style={{ margin: "2px 0 5px" }}>Generate a drivable RC circuit</h2>
+              <p style={{ margin: 0, color: "#64748b", maxWidth: "760px", lineHeight: 1.5 }}>
+                The generator creates the <strong>space the car drives through</strong>, then lays the available track pieces around that route as open barriers. It does not treat the pieces as the racing surface.
+              </p>
+            </div>
+            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close track generator" style={{ border: 0, background: "transparent", fontSize: "24px", color: "#64748b", cursor: "pointer" }}>×</button>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "10px", marginTop: "16px" }}>
+            {GENERATOR_STYLES.map((style) => (
+              <button
+                key={style.id}
+                type="button"
+                onClick={() => { setGeneratorStyle(style.id); setGeneratorMessage(""); }}
+                style={{
+                  textAlign: "left",
+                  padding: "13px",
+                  borderRadius: "11px",
+                  border: generatorStyle === style.id ? "2px solid #2563eb" : "1px solid #dbe3ee",
+                  background: generatorStyle === style.id ? "#eff6ff" : "#ffffff",
+                  cursor: "pointer",
+                }}
+              >
+                <strong style={{ display: "block", color: "#0f172a" }}>{style.label}</strong>
+                <span style={{ display: "block", marginTop: "4px", fontSize: "12px", lineHeight: 1.35, color: "#64748b" }}>{style.description}</span>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px", marginTop: "15px" }}>
+            <div style={{ fontSize: "13px", color: "#475569" }}>
+              <strong>{selectedSet?.name ?? "No Track Set selected"}</strong> · {safeLength}m × {safeWidth}m · actual straight/oval inventory will be used.
+            </div>
+            <button
+              type="button"
+              onClick={generateTrack}
+              disabled={!selectedSet}
+              style={{
+                border: "1px solid #1d4ed8",
+                borderRadius: "10px",
+                background: selectedSet ? "#2563eb" : "#cbd5e1",
+                color: "#fff",
+                padding: "11px 18px",
+                fontWeight: 700,
+                cursor: selectedSet ? "pointer" : "not-allowed",
+              }}
+            >
+              ✨ Generate {GENERATOR_STYLES.find((item) => item.id === generatorStyle)?.label} Track
+            </button>
+          </div>
+
+          {generatorMessage && (
+            <p style={{ margin: "13px 0 0", padding: "10px 12px", borderRadius: "9px", background: "#eef2ff", color: "#334155", fontSize: "13px" }}>
+              {generatorMessage}
+            </p>
+          )}
         </section>
       )}
 
