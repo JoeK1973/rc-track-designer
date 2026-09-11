@@ -78,9 +78,26 @@ function getPieceSummary(pieces: TrackPiece[]) {
     }
   }
 
+  const typeOrder: Record<TrackPiece["type"], number> = {
+    straight: 0,
+    oval: 1,
+    "red-marker": 2,
+    "yellow-marker": 3,
+    "forty-five": 4,
+    "t-piece": 5,
+    "straight-join": 6,
+  };
+
   return Array.from(grouped.values()).sort((a, b) => {
-    if (a.type !== b.type) return a.type.localeCompare(b.type);
-    return a.length - b.length;
+    const categoryDifference = typeOrder[a.type] - typeOrder[b.type];
+    if (categoryDifference !== 0) return categoryDifference;
+
+    // Lengths are shown longest first within straight and oval pieces.
+    if (a.type === "straight" || a.type === "oval") {
+      return b.length - a.length;
+    }
+
+    return 0;
   });
 }
 
