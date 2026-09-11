@@ -101,7 +101,6 @@ function formatInventoryQuantity(quantity?: number) {
 export default function TrackSetManager() {
   const [user, setUser] = useState<User | null>(null);
   const [trackSets, setTrackSets] = useState<TrackSet[]>([]);
-  const [publicTrackSets, setPublicTrackSets] = useState<TrackSet[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingTrackSetId, setEditingTrackSetId] = useState<string | null>(null);
@@ -119,7 +118,6 @@ export default function TrackSetManager() {
 
   useEffect(() => {
     let unsubscribeSets: (() => void) | undefined;
-    let unsubscribePublicSets: (() => void) | undefined;
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -142,14 +140,8 @@ export default function TrackSetManager() {
         unsubscribeSets = undefined;
       }
 
-      if (unsubscribePublicSets) {
-        unsubscribePublicSets();
-        unsubscribePublicSets = undefined;
-      }
-
       if (!currentUser) {
         setTrackSets([]);
-        setPublicTrackSets([]);
         setLoading(false);
         return;
       }
@@ -185,39 +177,11 @@ export default function TrackSetManager() {
         }
       );
 
-      const publicTrackSetsQuery = query(
-        collection(db, "trackSets"),
-        where("visibility", "==", "public")
-      );
-
-      unsubscribePublicSets = onSnapshot(
-        publicTrackSetsQuery,
-        (snapshot) => {
-          const sets = snapshot.docs
-            .map((item) => ({
-              id: item.id,
-              ...(item.data() as Omit<TrackSet, "id">),
-            }))
-            .filter((set) => set.ownerId !== currentUser.uid);
-
-          sets.sort((a, b) => {
-            const aTime = a.createdAt?.seconds ?? 0;
-            const bTime = b.createdAt?.seconds ?? 0;
-            return bTime - aTime;
-          });
-
-          setPublicTrackSets(sets);
-        },
-        (error) => {
-          console.error("Public track set loading error:", error);
-        }
-      );
     });
 
     return () => {
       unsubscribeAuth();
       if (unsubscribeSets) unsubscribeSets();
-      if (unsubscribePublicSets) unsubscribePublicSets();
     };
   }, []);
 
@@ -451,37 +415,6 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
         error instanceof Error
           ? `Unable to change visibility: ${error.message}`
           : "Unable to change track set visibility."
-      );
-    }
-  }
-
-  async function copyPublicTrackSet(trackSet: TrackSet) {
-    if (!user) return;
-
-    try {
-      await addDoc(collection(db, "trackSets"), {
-        name: `${trackSet.name} (Copy)`,
-        ownerId: user.uid,
-        pieces: trackSet.pieces.map((piece) => ({
-          id: crypto.randomUUID(),
-          type: piece.type,
-          length: piece.length,
-          quantity: piece.quantity === undefined ? 1 : piece.quantity,
-        })),
-        visibility: "private",
-        officialClubTrackSet: false,
-        officialClubTrackSetBy: null,
-        officialClubTrackSetAt: null,
-        createdAt: serverTimestamp(),
-      });
-
-      setMessage(`Copied "${trackSet.name}" to your track sets.`);
-    } catch (error) {
-      console.error(error);
-      setMessage(
-        error instanceof Error
-          ? `Unable to copy the track set: ${error.message}`
-          : "Unable to copy the track set."
       );
     }
   }
@@ -844,54 +777,6 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
         )}
       </section>
 
-      <section className="saved-track-sets public-track-sets">
-        <div className="saved-track-sets-heading">
-          <div>
-            <p className="eyebrow">PUBLIC TRACK SETS</p>
-            <h2>Track sets shared by other users</h2>
-          </div>
-        </div>
-        <p className="section-intro">
-          Public track sets can be viewed and copied into your own inventory.
-        </p>
-
-        {publicTrackSets.length === 0 ? (
-          <div className="empty-track-sets">
-            <p>No public track sets are available yet.</p>
-            <span>When another user shares a track set, it will appear here.</span>
-          </div>
-        ) : (
-          <div className="track-set-cards">
-            {publicTrackSets.map((trackSet) => (
-              <article
-  className={`track-set-card ${
-    trackSet.officialClubTrackSet === true ? "official-club-track-set" : ""
-  }`}
-  key={trackSet.id}
->
-                <div className="track-set-card-heading">
-                  <div className="track-set-card-main">
-                    <h3>{trackSet.name}</h3>
-                    {trackSet.description && <p>{trackSet.description}</p>}
-                  </div>
-                  <div className="track-set-card-meta-row">
-                    <span className="track-set-visibility-badge public">🌐 Public</span>
-                    {trackSet.officialClubTrackSet === true && (
-                      <span className="track-set-official-badge">Official club</span>
-                    )}
-                    <div className="track-set-card-actions">
-                      <button type="button" onClick={() => copyPublicTrackSet(trackSet)}>
-                        Copy to my track sets
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                {renderInventoryTable(trackSet.pieces)}
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
