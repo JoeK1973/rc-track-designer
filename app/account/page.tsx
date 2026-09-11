@@ -477,21 +477,14 @@ function TrackPreview({ track }: { track: TrackDesign }) {
   const trackLength = Number(track.trackLength) || 12;
   const trackWidth = Number(track.trackWidth) || 8;
 
+
   return (
     <div className="track-preview">
       <div
-        className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
-      >
-        ROSTRUM
-      </div>
-
-      <div
         className="track-preview-grid"
-        style={
-          {
-            "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
-          } as React.CSSProperties
-        }
+        style={{
+          "--track-aspect-ratio": `${trackLength} / ${trackWidth}`,
+        } as React.CSSProperties}
       >
         <svg
           viewBox={`0 0 ${trackLength} ${trackWidth}`}
@@ -502,26 +495,13 @@ function TrackPreview({ track }: { track: TrackDesign }) {
             const centreX = (piece.x / 100) * trackLength;
             const centreY = (piece.y / 100) * trackWidth;
 
-            const angle =
-              (piece.rotation * Math.PI) / 180;
+            const angle = (piece.rotation * Math.PI) / 180;
+            const halfLength = Number(piece.length) / 2;
 
-            const halfLength = piece.length / 2;
-
-            const x1 =
-              centreX -
-              Math.cos(angle) * halfLength;
-
-            const y1 =
-              centreY -
-              Math.sin(angle) * halfLength;
-
-            const x2 =
-              centreX +
-              Math.cos(angle) * halfLength;
-
-            const y2 =
-              centreY +
-              Math.sin(angle) * halfLength;
+            const x1 = centreX - Math.cos(angle) * halfLength;
+            const y1 = centreY - Math.sin(angle) * halfLength;
+            const x2 = centreX + Math.cos(angle) * halfLength;
+            const y2 = centreY + Math.sin(angle) * halfLength;
 
             return (
               <g key={piece.instanceId}>
@@ -545,7 +525,6 @@ function TrackPreview({ track }: { track: TrackDesign }) {
                       r="0.12"
                       className="track-preview-svg-oval-end"
                     />
-
                     <circle
                       cx={x2}
                       cy={y2}

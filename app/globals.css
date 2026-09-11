@@ -532,10 +532,12 @@
 /* The visible track area */
 .track-preview-grid {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  width: auto;
+  aspect-ratio: var(--track-aspect-ratio, 12 / 8);
+  transform: translateX(-50%);
 
   border: 2px solid rgba(255, 255, 255, 0.5);
 
@@ -561,7 +563,7 @@
   background-size: 20px 20px;
 }
 
-/* SVG fills the available preview area */
+/* SVG uses the exact configured track-area dimensions. */
 .track-preview-svg {
   display: block;
   width: 100%;
@@ -4477,4 +4479,26 @@
   font-weight: 800;
   color: var(--muted);
   background: #f7f9fa;
+}
+
+/* Saved-track previews: frame the boundary around the actual placed track. */
+.track-preview-grid-tight {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 0px);
+  max-height: 100%;
+}
+
+.track-preview-grid-tight.track-preview-grid-wide {
+  width: 100% !important;
+  height: auto !important;
+}
+
+.track-preview-grid-tight.track-preview-grid-tall {
+  width: auto !important;
+  height: 100% !important;
 }
