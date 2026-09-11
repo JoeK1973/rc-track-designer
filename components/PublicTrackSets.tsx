@@ -103,6 +103,7 @@ export default function PublicTrackSets() {
   const [sort, setSort] = useState<SortOption>("newest");
   const [officialOnly, setOfficialOnly] = useState(false);
   const [copyingId, setCopyingId] = useState<string | null>(null);
+  const [qrTrackSet, setQrTrackSet] = useState<TrackSet | null>(null);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
@@ -226,6 +227,14 @@ export default function PublicTrackSets() {
         </section>
       </main>
     );
+  }
+
+  function getPublicTrackSetUrl(trackSet: TrackSet) {
+    return `${window.location.origin}/public-track-sets?trackSet=${encodeURIComponent(trackSet.id)}`;
+  }
+
+  function getQrUrl(value: string) {
+    return `https://quickchart.io/qr?text=${encodeURIComponent(value)}&size=320&margin=2`;
   }
 
   return (
@@ -352,7 +361,14 @@ export default function PublicTrackSets() {
                   ))}
                 </div>
 
-                <div className="public-track-set-card-footer">
+                <div className="public-track-set-card-footer public-track-set-card-footer-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setQrTrackSet(trackSet)}
+                  >
+                    QR Share
+                  </button>
                   <button
                     type="button"
                     className="primary-button"
@@ -366,6 +382,23 @@ export default function PublicTrackSets() {
             );
           })}
         </section>
+      )}
+
+      {qrTrackSet && (
+        <div className="qr-share-backdrop" role="presentation" onClick={() => setQrTrackSet(null)}>
+          <section className="qr-share-modal" role="dialog" aria-modal="true" aria-labelledby="public-track-set-qr-title" onClick={(event) => event.stopPropagation()}>
+            <div className="qr-share-modal-header">
+              <div>
+                <p className="eyebrow">SHARE TRACK SET</p>
+                <h2 id="public-track-set-qr-title">{qrTrackSet.name}</h2>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setQrTrackSet(null)} aria-label="Close QR code">×</button>
+            </div>
+            <img className="qr-share-image" src={getQrUrl(getPublicTrackSetUrl(qrTrackSet))} alt={`QR code for ${qrTrackSet.name}`} />
+            <p className="qr-share-caption">Scan this code to open the public track set.</p>
+            <button type="button" className="secondary-button" onClick={() => navigator.clipboard?.writeText(getPublicTrackSetUrl(qrTrackSet))}>Copy link</button>
+          </section>
+        </div>
       )}
     </main>
   );
