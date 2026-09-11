@@ -4543,3 +4543,98 @@
     flex-direction: column;
   }
 }
+
+/* My Track Sets — approved cleaner inventory-list presentation */
+.track-sets-page {
+  max-width: 1328px;
+  padding: 42px 0 72px;
+}
+
+.track-sets-page .page-heading {
+  position: relative;
+}
+
+.track-sets-page-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.track-sets-page-heading-row > p {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.create-track-set-header-button {
+  flex: 0 0 auto;
+  min-width: 296px;
+  min-height: 50px;
+  padding: 13px 24px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.create-track-set-header-button span {
+  font-size: 28px;
+  line-height: 0;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+.track-set-manager-v2 .track-set-list-page {
+  padding: 34px 0 0;
+}
+
+.track-set-manager-v2 .saved-track-sets-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 16px;
+}
+
+.track-set-manager-v2 .saved-track-sets-title .eyebrow {
+  display: none;
+}
+
+.track-set-manager-v2 .saved-track-sets-title h2 {
+  font-size: 27px;
+  line-height: 1.15;
+}
+
+.track-set-manager-v2 .track-set-list-controls {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .track-sets-page {
+    padding: 34px 20px 60px;
+  }
+
+  .track-sets-page-heading-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .create-track-set-header-button {
+    width: 100%;
+  }
+
+  .track-set-manager-v2 .track-set-list-page {
+    padding-top: 28px;
+  }
+}
+
+@media (min-width: 761px) {
+  .track-sets-page-heading-row {
+    display: block;
+  }
+
+  .create-track-set-header-button {
+    position: absolute;
+    top: 40px;
+    right: 0;
+  }
+}

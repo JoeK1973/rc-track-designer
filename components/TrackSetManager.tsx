@@ -669,12 +669,6 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
     <div className="track-set-manager-v2">
       {mode === "editor" ? renderEditor() : (
         <>
-          <div className="track-set-list-toolbar">
-            <div>
-              <p className="section-intro">Manage the physical track-piece inventories you have created.</p>
-            </div>
-            <button type="button" className="primary-button create-track-set-button" onClick={() => router.push("/track-sets/new")}>+ Create Track Set</button>
-          </div>
           {renderList()}
           <section className="track-set-help-panel">
             <strong>Need help?</strong>
