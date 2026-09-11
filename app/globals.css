@@ -4494,3 +4494,15 @@
   width: auto !important;
   height: 100% !important;
 }
+
+/* P3 Track Generator */
+.designer-generator-panel{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:24px 28px;box-shadow:0 10px 30px rgba(23,33,43,.04)}
+.generator-controls{display:grid;grid-template-columns:240px minmax(220px,1fr) auto;gap:18px;align-items:end;margin-top:22px}
+.generator-controls label{display:grid;gap:8px;font-size:13px;font-weight:800}
+.generator-controls select{padding:12px;border:1px solid var(--border);border-radius:9px;background:#fff}
+.generator-summary{display:grid;gap:4px;padding-bottom:4px}
+.generator-summary strong{font-size:16px}
+.generator-summary span{font-size:13px;color:var(--muted)}
+.generator-generate-button{height:46px;white-space:nowrap}
+.generator-message{margin-top:14px}
+@media(max-width:760px){.generator-controls{grid-template-columns:1fr}.generator-generate-button{width:100%}}

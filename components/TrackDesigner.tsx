@@ -526,6 +526,149 @@ function exportTrackLayoutPdf(
   pdf.save("track-layout.pdf");
 }
 
+
+type GeneratorStyle = "fast" | "flowing" | "technical" | "overtaking";
+
+type GeneratorResult = {
+  pieces: PlacedPiece[];
+  usedStraightLengths: number[];
+};
+
+function buildGeneratedLoop(
+  trackLength: number,
+  trackWidth: number,
+  inventory: Array<Piece | InventoryConnector>,
+  style: GeneratorStyle
+): GeneratorResult | null {
+  const straightInventory = inventory
+    .filter((piece): piece is Piece => piece.type === "straight")
+    .map((piece) => ({
+      length: Number(piece.length),
+      quantity: piece.quantity === undefined ? 1 : Number(piece.quantity),
+    }))
+    .filter((piece) => Number.isFinite(piece.length) && piece.length > 0 && piece.quantity !== 0);
+
+  // A closed four-sided loop needs matching pieces on opposite sides. Work
+  // from the real inventory, reserving two copies of every selected length.
+  const capacities = new Map<number, number>();
+  for (const item of straightInventory) {
+    capacities.set(item.length, Math.floor(Math.max(0, item.quantity) / 2));
+  }
+
+  const targetLong = Math.max(2, trackLength - 0.8);
+  const targetShort = Math.max(2, trackWidth - 0.8);
+
+  const findSide = (
+    target: number,
+    available: Map<number, number>
+  ): number[] | null => {
+    const lengths = Array.from(available.keys())
+      .filter((length) => length <= target + 0.001)
+      .sort((a, b) => b - a);
+
+    let best: number[] | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+
+    function visit(index: number, remaining: number, chosen: number[]) {
+      const sum = target - remaining;
+      const gap = Math.abs(target - sum);
+      const score = gap + chosen.length * 0.004;
+      if (sum > 0 && score < bestScore) {
+        bestScore = score;
+        best = [...chosen];
+      }
+      if (index >= lengths.length || remaining <= 0.001) return;
+
+      const length = lengths[index];
+      const capacity = available.get(length) ?? 0;
+      const maxCount = Math.min(capacity, Math.floor((remaining + 0.001) / length));
+
+      for (let count = maxCount; count >= 0; count -= 1) {
+        for (let i = 0; i < count; i += 1) chosen.push(length);
+        visit(index + 1, remaining - count * length, chosen);
+        for (let i = 0; i < count; i += 1) chosen.pop();
+      }
+    }
+
+    visit(0, target, []);
+    return best;
+  };
+
+  const styles: Record<GeneratorStyle, { longBias: number; shortBias: number }> = {
+    fast: { longBias: 1.0, shortBias: 0.95 },
+    flowing: { longBias: 0.98, shortBias: 0.9 },
+    technical: { longBias: 0.88, shortBias: 0.72 },
+    overtaking: { longBias: 1.0, shortBias: 0.82 },
+  };
+  const bias = styles[style];
+
+  // Try several long-side candidates so that a greedy choice doesn't consume
+  // the only pieces that can make the short sides close.
+  const candidateLongTargets = [
+    targetLong * bias.longBias,
+    targetLong * Math.max(0.78, bias.longBias - 0.08),
+    targetLong * Math.max(0.68, bias.longBias - 0.16),
+  ];
+
+  for (const longTarget of candidateLongTargets) {
+    const longSide = findSide(longTarget, capacities);
+    if (!longSide || longSide.length === 0) continue;
+
+    const remaining = new Map(capacities);
+    for (const length of longSide) {
+      const count = remaining.get(length) ?? 0;
+      if (count <= 0) continue;
+      remaining.set(length, count - 1);
+    }
+
+    const shortSide = findSide(targetShort * bias.shortBias, remaining);
+    if (!shortSide || shortSide.length === 0) continue;
+
+    const actualLong = longSide.reduce((sum, length) => sum + length, 0);
+    const actualShort = shortSide.reduce((sum, length) => sum + length, 0);
+
+    if (actualLong > trackLength || actualShort > trackWidth) continue;
+
+    const marginX = (trackLength - actualLong) / 2;
+    const marginY = (trackWidth - actualShort) / 2;
+
+    const result: PlacedPiece[] = [];
+    let instance = 0;
+
+    const addSide = (lengths: number[], x: number, y: number, rotation: number, reverse = false) => {
+      let cursor = reverse ? lengths.reduce((sum, length) => sum + length, 0) : 0;
+      for (const length of lengths) {
+        const centre = cursor + length / 2;
+        const centreX = rotation === 0 || rotation === 180 ? marginX + centre : x;
+        const centreY = rotation === 0 || rotation === 180 ? y : marginY + centre;
+        result.push({
+          id: `generated-straight-${instance}`,
+          type: "straight",
+          length,
+          instanceId: `generated-${Date.now()}-${instance}`,
+          x: (centreX / trackLength) * 100,
+          y: (centreY / trackWidth) * 100,
+          rotation,
+        });
+        instance += 1;
+        cursor += reverse ? -length : length;
+      }
+    };
+
+    addSide(longSide, 0, marginY, 0);
+    addSide(shortSide, marginX + actualLong, 0, 90);
+    addSide([...longSide].reverse(), 0, marginY + actualShort, 180);
+    addSide([...shortSide].reverse(), marginX, 0, 270);
+
+    return {
+      pieces: result,
+      usedStraightLengths: result.map((piece) => piece.length),
+    };
+  }
+
+  return null;
+}
+
 export default function TrackDesigner() {
   
   const [user, setUser] = useState<User | null>(null);
@@ -576,6 +719,9 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [designName, setDesignName] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [generatorStyle, setGeneratorStyle] = useState<GeneratorStyle>("flowing");
+  const [generatorMessage, setGeneratorMessage] = useState("");
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -3206,6 +3352,39 @@ setSnapIndicator(null);
     currentLengthIndex === -1 ||
     currentLengthIndex >= availableLengths.length - 1;
 
+  function generateTrack() {
+    if (readOnly) return;
+    if (!selectedSet) {
+      setGeneratorMessage("Select a Track Set first.");
+      return;
+    }
+
+    const generated = buildGeneratedLoop(
+      safeLength,
+      safeWidth,
+      selectedSet.pieces,
+      generatorStyle
+    );
+
+    if (!generated) {
+      setGeneratorMessage(
+        "I couldn't make a closed layout from the available straight pieces. Try a different Track Set or larger track area."
+      );
+      return;
+    }
+
+    recordHistory();
+    setPlacedPieces(generated.pieces);
+    setSelectedPieceId(null);
+    setSelectedPieceIds(new Set());
+    setMeasurements([]);
+    setDirectionArrow(null);
+    setGeneratorMessage(
+      `Generated a ${generatorStyle} layout using ${generated.pieces.length} straight pieces.`
+    );
+    setSaveMessage("");
+  }
+
   return (
     <div className="designer-shell">
 <div className="designer-toolbar">
@@ -3312,6 +3491,17 @@ setSnapIndicator(null);
       Export PDF
     </button>
 
+    {!readOnly && (
+      <button
+        type="button"
+        className="designer-settings-toggle"
+        onClick={() => setGeneratorOpen((open) => !open)}
+        style={{ height: "50px", boxSizing: "border-box" }}
+      >
+        ✨ Generate Track
+      </button>
+    )}
+
     <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
@@ -3330,6 +3520,42 @@ setSnapIndicator(null);
     {saveMessage}
   </p>
 )}
+
+      {generatorOpen && !readOnly && (
+        <section className="designer-generator-panel">
+          <div className="settings-heading">
+            <div>
+              <p className="eyebrow">P3 · TRACK GENERATOR</p>
+              <h2>Generate a track</h2>
+              <p>Build a closed, editable layout from the straight pieces in the selected Track Set.</p>
+            </div>
+            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close generator">×</button>
+          </div>
+
+          <div className="generator-controls">
+            <label>
+              Track character
+              <select value={generatorStyle} onChange={(event) => setGeneratorStyle(event.target.value as GeneratorStyle)}>
+                <option value="fast">Fast</option>
+                <option value="flowing">Flowing</option>
+                <option value="technical">Technical</option>
+                <option value="overtaking">Overtaking</option>
+              </select>
+            </label>
+
+            <div className="generator-summary">
+              <strong>{safeLength}m × {safeWidth}m</strong>
+              <span>{selectedSet?.name ?? "No Track Set selected"}</span>
+            </div>
+
+            <button type="button" className="save-design-button generator-generate-button" onClick={generateTrack}>
+              ✨ Generate Track
+            </button>
+          </div>
+
+          {generatorMessage && <p className="designer-note generator-message">{generatorMessage}</p>}
+        </section>
+      )}
 
       {settingsOpen && (
         <section className="designer-settings-panel">
