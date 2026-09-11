@@ -3417,21 +3417,20 @@
 /* CAD editing toolbar */
 .cad-piece-toolbar {
   display: grid;
-  grid-template-columns: 175px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
-  padding: 8px;
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: 14px;
   background: #f7f9fa;
 }
 
+/* The heading is useful in prose, but the toolbar is self-explanatory.
+   Hide it so the controls can use the full width of the editor. */
 .cad-selection-summary {
-  min-width: 0;
-  padding: 8px 10px;
-  border-right: 1px solid var(--border);
-  justify-content: center;
+  display: none;
 }
 
 
@@ -3439,9 +3438,9 @@
 .cad-tool-groups {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(300px, 1.7fr) minmax(120px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
   grid-template-rows: auto auto;
-  gap: 8px;
+  gap: 10px;
   align-items: stretch;
 }
 
@@ -3475,17 +3474,17 @@
 
 .cad-tool-group {
   min-width: 0;
-  padding: 5px;
+  padding: 10px;
   border: 1px solid #dfe4e8;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #fff;
 }
 
 .cad-tool-group-label {
   display: block;
-  margin: 0 4px 4px;
+  margin: 0 6px 8px;
   color: #687582;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -3500,8 +3499,8 @@
 
 .cad-tool-group button {
   min-width: 0;
-  height: 36px;
-  padding: 0 10px;
+  height: 44px;
+  padding: 0 12px;
   border: 1px solid #d6dde2;
   border-radius: 7px;
   background: #fff;
@@ -3556,15 +3555,27 @@
 
 .cad-tool-group-edit .cad-tool-group-buttons > button {
   flex: 1 1 0;
-  min-width: 44px;
+  min-width: 56px;
   padding: 0 8px;
-  font-size: 20px;
+  font-size: 25px;
   line-height: 1;
 }
 
 .cad-tool-group-transform .cad-tool-group-buttons {
   display: grid;
-  grid-template-columns: minmax(88px, 1fr) minmax(88px, 1fr) minmax(78px, .9fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cad-tool-group-transform .length-buttons {
+  grid-column: span 2;
+}
+
+.cad-tool-group-transform .rotation-buttons {
+  grid-column: span 2;
+}
+
+.cad-tool-group-transform .duplicate-piece-button {
+  grid-column: span 1;
 }
 
 .cad-tool-group-transform .length-buttons,
@@ -4288,3 +4299,44 @@
 .direction-arrow-delete-button{color:#9f2f20}
 .direction-arrow-button:disabled,.direction-arrow-rotate-button:disabled,.direction-arrow-delete-button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:760px){.direction-arrow-overlay{min-width:90px}}
+
+
+/* Clean toolbar presentation: icon-first controls matching the approved mock-up. */
+.cad-tool-group .duplicate-piece-button span,
+.cad-tool-group .lock-piece-button span {
+  display: none;
+}
+
+.cad-tool-group .duplicate-piece-button,
+.cad-tool-group .lock-piece-button {
+  font-size: 25px;
+}
+
+.cad-tool-group-transform .length-adjust-button {
+  font-size: 19px !important;
+}
+
+.cad-tool-group-transform .rotation-buttons button {
+  font-size: 20px;
+}
+
+.cad-tool-group-direction .direction-arrow-button {
+  min-height: 52px;
+  font-size: 15px;
+}
+
+.cad-tool-group-measure .measure-button {
+  min-height: 52px;
+}
+
+@media (max-width: 1050px) {
+  .cad-tool-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .cad-tool-groups {
+    grid-template-columns: 1fr;
+  }
+}
