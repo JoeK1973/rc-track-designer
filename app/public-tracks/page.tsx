@@ -50,10 +50,7 @@ function TrackPreview({ track }: { track: TrackDesign }) {
   const trackWidth = Number(track.trackWidth) || 8;
 
   return (
-    <div
-      className="track-preview public-track-preview"
-      style={{ aspectRatio: `${trackLength} / ${trackWidth}` }}
-    >
+    <div className="track-preview public-track-preview">
       <div
         className={`track-preview-rostrum track-preview-rostrum-${track.rostrum}`}
       >
