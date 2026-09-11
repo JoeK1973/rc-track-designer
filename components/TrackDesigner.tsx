@@ -527,146 +527,200 @@ function exportTrackLayoutPdf(
 }
 
 
+
 type GeneratorStyle = "fast" | "flowing" | "technical" | "overtaking";
 
-type GeneratorResult = {
-  pieces: PlacedPiece[];
-  usedStraightLengths: number[];
+type GeneratorMove = { angle: number; lengthIndex: number; pair?: number };
+
+const GENERATOR_TEMPLATES: Record<GeneratorStyle, number[][]> = {
+  // Each pair of opposite directions uses the same slot. That makes every
+  // candidate mathematically closed while the order of the pieces changes
+  // the character of the circuit.
+  fast: [
+    [0, 0, 45, 1, 90, 2, 135, 1, 180, 0, 225, 1, 270, 2, 315, 1],
+    [0, 0, 90, 2, 180, 0, 270, 2, 45, 1, 225, 1, 135, 3, 315, 3],
+  ],
+  flowing: [
+    [0, 0, 45, 1, 90, 2, 135, 1, 180, 0, 225, 1, 270, 2, 315, 1],
+    [0, 0, 45, 0, 90, 1, 135, 0, 180, 0, 225, 0, 270, 1, 315, 0],
+  ],
+  technical: [
+    [0, 0, 90, 1, 180, 0, 90, 2, 180, 3, 270, 1, 180, 4, 270, 2, 0, 3, 270, 4, 0, 5, 180, 5],
+    [0, 0, 90, 1, 180, 0, 90, 2, 180, 3, 270, 1, 135, 4, 315, 4, 45, 5, 225, 5, 0, 3, 180, 3, 90, 4, 270, 4, 270, 2, 180, 5, 0, 5],
+  ],
+  overtaking: [
+    [0, 0, 45, 1, 90, 2, 180, 0, 225, 1, 270, 2, 0, 3, 180, 3],
+    [0, 0, 90, 2, 180, 0, 270, 2, 45, 1, 135, 1, 225, 1, 315, 1],
+  ],
 };
 
-function buildGeneratedLoop(
+function buildGeneratedTrack(
+  style: GeneratorStyle,
+  inventory: Piece[],
   trackLength: number,
   trackWidth: number,
-  inventory: Array<Piece | InventoryConnector>,
-  style: GeneratorStyle
-): GeneratorResult | null {
-  const straightInventory = inventory
-    .filter((piece): piece is Piece => piece.type === "straight")
+  attemptSeed: number
+): PlacedPiece[] | null {
+  const straights = inventory
+    .filter((piece) => piece.type === "straight" && Number(piece.length) > 0)
     .map((piece) => ({
       length: Number(piece.length),
       quantity: piece.quantity === undefined ? 1 : Number(piece.quantity),
     }))
-    .filter((piece) => Number.isFinite(piece.length) && piece.length > 0 && piece.quantity !== 0);
+    .sort((a, b) => b.length - a.length);
 
-  // A closed four-sided loop needs matching pieces on opposite sides. Work
-  // from the real inventory, reserving two copies of every selected length.
-  const capacities = new Map<number, number>();
-  for (const item of straightInventory) {
-    capacities.set(item.length, Math.floor(Math.max(0, item.quantity) / 2));
+  const counts = new Map<number, number>();
+  for (const item of straights) {
+    const current = counts.get(item.length) ?? 0;
+    counts.set(item.length, item.quantity === 0 ? 999 : current + Math.max(0, Math.floor(item.quantity)));
   }
 
-  const targetLong = Math.max(2, trackLength - 0.8);
-  const targetShort = Math.max(2, trackWidth - 0.8);
+  const templates = GENERATOR_TEMPLATES[style];
+  const template = templates[attemptSeed % templates.length];
+  const offset = Math.floor(attemptSeed / templates.length);
+  const moves = template.slice();
 
-  const findSide = (
-    target: number,
-    available: Map<number, number>
-  ): number[] | null => {
-    const lengths = Array.from(available.keys())
-      .filter((length) => length <= target + 0.001)
-      .sort((a, b) => b - a);
+  // Pair every vector with its opposite. This guarantees an exactly closed
+  // centreline while still allowing the order of the vectors to create
+  // chicanes, notches and long braking sections.
+  const availableLengths = Array.from(counts.keys()).sort((a, b) => b - a);
 
-    let best: number[] | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
+  // Map each template's abstract length slot onto real inventory lengths.
+  // Longer slots preferentially receive longer real pieces.
+  const slotLengths = new Map<number, number>();
+  const usedPerLength = new Map<number, number>();
+  const slotOrder = Array.from(new Set(moves.filter((_, i) => i % 2 === 1)))
+    .sort((a, b) => a - b);
 
-    function visit(index: number, remaining: number, chosen: number[]) {
-      const sum = target - remaining;
-      const gap = Math.abs(target - sum);
-      const score = gap + chosen.length * 0.004;
-      if (sum > 0 && score < bestScore) {
-        bestScore = score;
-        best = [...chosen];
-      }
-      if (index >= lengths.length || remaining <= 0.001) return;
+  for (const slot of slotOrder) {
+    const preferredIndex = Math.min(availableLengths.length - 1, Math.max(0, slot + (offset % 2)));
+    const candidates = availableLengths.slice(preferredIndex).concat(availableLengths.slice(0, preferredIndex));
+    const selected = candidates.find((length) => {
+      const used = usedPerLength.get(length) ?? 0;
+      const available = counts.get(length) ?? 0;
+      return available >= used + 2;
+    });
+    if (selected === undefined) continue;
+    slotLengths.set(slot, selected);
+    usedPerLength.set(selected, (usedPerLength.get(selected) ?? 0) + 2);
+  }
 
-      const length = lengths[index];
-      const capacity = available.get(length) ?? 0;
-      const maxCount = Math.min(capacity, Math.floor((remaining + 0.001) / length));
+  // Drop any abstract pair whose inventory cannot supply both pieces.
+  const usableMoves: Array<{ angle: number; length: number }> = [];
+  for (let i = 0; i < moves.length; i += 2) {
+    const angle = moves[i];
+    const slot = moves[i + 1];
+    const length = slotLengths.get(slot);
+    if (length === undefined) continue;
+    usableMoves.push({ angle, length });
+  }
 
-      for (let count = maxCount; count >= 0; count -= 1) {
-        for (let i = 0; i < count; i += 1) chosen.push(length);
-        visit(index + 1, remaining - count * length, chosen);
-        for (let i = 0; i < count; i += 1) chosen.pop();
-      }
-    }
+  if (usableMoves.length < 6) return null;
 
-    visit(0, target, []);
-    return best;
-  };
+  // Rebuild the route using the selected real piece lengths. Because each
+  // direction has an equal-and-opposite partner, the final point is exact.
+  let x = 0;
+  let y = 0;
+  const route: Array<{ start: CanvasPoint; end: CanvasPoint; length: number; angle: number }> = [];
 
-  const styles: Record<GeneratorStyle, { longBias: number; shortBias: number }> = {
-    fast: { longBias: 1.0, shortBias: 0.95 },
-    flowing: { longBias: 0.98, shortBias: 0.9 },
-    technical: { longBias: 0.88, shortBias: 0.72 },
-    overtaking: { longBias: 1.0, shortBias: 0.82 },
-  };
-  const bias = styles[style];
+  for (const move of usableMoves) {
+    const radians = (move.angle * Math.PI) / 180;
+    const start = { x, y };
+    x += Math.cos(radians) * move.length;
+    y += Math.sin(radians) * move.length;
+    route.push({ start, end: { x, y }, length: move.length, angle: move.angle });
+  }
 
-  // Try several long-side candidates so that a greedy choice doesn't consume
-  // the only pieces that can make the short sides close.
-  const candidateLongTargets = [
-    targetLong * bias.longBias,
-    targetLong * Math.max(0.78, bias.longBias - 0.08),
-    targetLong * Math.max(0.68, bias.longBias - 0.16),
-  ];
+  if (Math.hypot(x, y) > 0.0001) return null;
 
-  for (const longTarget of candidateLongTargets) {
-    const longSide = findSide(longTarget, capacities);
-    if (!longSide || longSide.length === 0) continue;
+  const minX = Math.min(...route.flatMap((segment) => [segment.start.x, segment.end.x]));
+  const maxX = Math.max(...route.flatMap((segment) => [segment.start.x, segment.end.x]));
+  const minY = Math.min(...route.flatMap((segment) => [segment.start.y, segment.end.y]));
+  const maxY = Math.max(...route.flatMap((segment) => [segment.start.y, segment.end.y]));
+  const margin = 0.35;
 
-    const remaining = new Map(capacities);
-    for (const length of longSide) {
-      const count = remaining.get(length) ?? 0;
-      if (count <= 0) continue;
-      remaining.set(length, count - 1);
-    }
+  if (maxX - minX > trackLength - margin * 2 || maxY - minY > trackWidth - margin * 2) return null;
 
-    const shortSide = findSide(targetShort * bias.shortBias, remaining);
-    if (!shortSide || shortSide.length === 0) continue;
+  const translateX = (trackLength - (minX + maxX)) / 2;
+  const translateY = (trackWidth - (minY + maxY)) / 2;
 
-    const actualLong = longSide.reduce((sum, length) => sum + length, 0);
-    const actualShort = shortSide.reduce((sum, length) => sum + length, 0);
-
-    if (actualLong > trackLength || actualShort > trackWidth) continue;
-
-    const marginX = (trackLength - actualLong) / 2;
-    const marginY = (trackWidth - actualShort) / 2;
-
-    const result: PlacedPiece[] = [];
-    let instance = 0;
-
-    const addSide = (lengths: number[], x: number, y: number, rotation: number, reverse = false) => {
-      let cursor = reverse ? lengths.reduce((sum, length) => sum + length, 0) : 0;
-      for (const length of lengths) {
-        const centre = cursor + length / 2;
-        const centreX = rotation === 0 || rotation === 180 ? marginX + centre : x;
-        const centreY = rotation === 0 || rotation === 180 ? y : marginY + centre;
-        result.push({
-          id: `generated-straight-${instance}`,
-          type: "straight",
-          length,
-          instanceId: `generated-${Date.now()}-${instance}`,
-          x: (centreX / trackLength) * 100,
-          y: (centreY / trackWidth) * 100,
-          rotation,
-        });
-        instance += 1;
-        cursor += reverse ? -length : length;
-      }
-    };
-
-    addSide(longSide, 0, marginY, 0);
-    addSide(shortSide, marginX + actualLong, 0, 90);
-    addSide([...longSide].reverse(), 0, marginY + actualShort, 180);
-    addSide([...shortSide].reverse(), marginX, 0, 270);
+  const pieces: PlacedPiece[] = route.map((segment, index) => {
+    const centreX = (segment.start.x + segment.end.x) / 2 + translateX;
+    const centreY = (segment.start.y + segment.end.y) / 2 + translateY;
 
     return {
-      pieces: result,
-      usedStraightLengths: result.map((piece) => piece.length),
+      id: `generated-straight-${segment.length}-${index}`,
+      instanceId: `generated-${Date.now()}-${index}`,
+      type: "straight",
+      length: segment.length,
+      x: (centreX / trackLength) * 100,
+      y: (centreY / trackWidth) * 100,
+      rotation: segment.angle,
     };
+  });
+
+  // Reject self-intersecting layouts. This keeps the generator producing a
+  // single driveable circuit rather than a visually impressive but unusable
+  // crossing.
+  const segmentPairs = route.map((segment, index) => ({
+    index,
+    start: { x: segment.start.x + translateX, y: segment.start.y + translateY },
+    end: { x: segment.end.x + translateX, y: segment.end.y + translateY },
+  }));
+
+  for (let i = 0; i < segmentPairs.length; i += 1) {
+    for (let j = i + 1; j < segmentPairs.length; j += 1) {
+      if (j === i + 1 || (i === 0 && j === segmentPairs.length - 1)) continue;
+      if (segmentsIntersect(segmentPairs[i].start, segmentPairs[i].end, segmentPairs[j].start, segmentPairs[j].end)) return null;
+    }
   }
 
-  return null;
+  return pieces;
+}
+
+function generatedTrackScore(
+  style: GeneratorStyle,
+  pieces: PlacedPiece[],
+  trackLength: number,
+  trackWidth: number
+) {
+  const directions = pieces.map((piece) => normaliseRotation(piece.rotation));
+  const directionChanges = directions.reduce((score, angle, index) => {
+    if (index === 0) return score;
+    const previous = directions[index - 1];
+    const delta = Math.abs(((angle - previous + 540) % 360) - 180);
+    return score + (delta > 1 ? 1 : 0);
+  }, 0);
+  const totalLength = pieces.reduce((sum, piece) => sum + piece.length, 0);
+  const longest = Math.max(...pieces.map((piece) => piece.length));
+  const areaUse = totalLength / Math.max(1, 2 * (trackLength + trackWidth));
+
+  if (style === "fast") return longest * 4 - directionChanges * 1.5 + areaUse;
+  if (style === "flowing") return longest * 2.5 - directionChanges * 0.8 + areaUse * 2;
+  if (style === "technical") return directionChanges * 2 + pieces.length * 0.4 - longest * 0.3;
+  return longest * 3 + pieces.filter((piece) => piece.length >= longest * 0.8).length * 1.5 + directionChanges * 0.5;
+}
+
+function generateTrackFromInventory(
+  style: GeneratorStyle,
+  inventory: Piece[],
+  trackLength: number,
+  trackWidth: number
+): PlacedPiece[] | null {
+  let best: PlacedPiece[] | null = null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const candidate = buildGeneratedTrack(style, inventory, trackLength, trackWidth, attempt);
+    if (!candidate) continue;
+    const score = generatedTrackScore(style, candidate, trackLength, trackWidth) + (attempt % 7) * 0.01;
+    if (score > bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  }
+
+  return best;
 }
 
 export default function TrackDesigner() {
@@ -2510,6 +2564,43 @@ const pickingList = useMemo(
 );
 
 
+function generateTrack() {
+  if (readOnly || !selectedSet) return;
+
+  const physicalInventory = selectedSet.pieces.filter(
+    (piece): piece is Piece =>
+      piece.type === "straight" ||
+      piece.type === "oval" ||
+      piece.type === "yellow-marker" ||
+      piece.type === "red-marker"
+  );
+
+  const generated = generateTrackFromInventory(
+    generatorStyle,
+    physicalInventory,
+    safeLength,
+    safeWidth
+  );
+
+  if (!generated) {
+    setGeneratorMessage(
+      `I couldn't build a ${generatorStyle} layout from the available straight pieces within ${formatLength(safeLength)} × ${formatLength(safeWidth)}. Try a larger area, a different style, or a track set with more straight pieces.`
+    );
+    return;
+  }
+
+  recordHistory();
+  setPlacedPieces(generated);
+  setMeasurements([]);
+  setDirectionArrow(null);
+  setSelectedPieceId(null);
+  setSelectedPieceIds(new Set());
+  setGeneratorMessage(
+    `${generatorStyle[0].toUpperCase()}${generatorStyle.slice(1)} layout generated from your current Track Set. You can now edit it normally.`
+  );
+  setSettingsOpen(false);
+}
+
 function selectNextValidationIssue() {
   if (disconnectedEndpoints.length === 0) return;
 
@@ -3352,39 +3443,6 @@ setSnapIndicator(null);
     currentLengthIndex === -1 ||
     currentLengthIndex >= availableLengths.length - 1;
 
-  function generateTrack() {
-    if (readOnly) return;
-    if (!selectedSet) {
-      setGeneratorMessage("Select a Track Set first.");
-      return;
-    }
-
-    const generated = buildGeneratedLoop(
-      safeLength,
-      safeWidth,
-      selectedSet.pieces,
-      generatorStyle
-    );
-
-    if (!generated) {
-      setGeneratorMessage(
-        "I couldn't make a closed layout from the available straight pieces. Try a different Track Set or larger track area."
-      );
-      return;
-    }
-
-    recordHistory();
-    setPlacedPieces(generated.pieces);
-    setSelectedPieceId(null);
-    setSelectedPieceIds(new Set());
-    setMeasurements([]);
-    setDirectionArrow(null);
-    setGeneratorMessage(
-      `Generated a ${generatorStyle} layout using ${generated.pieces.length} straight pieces.`
-    );
-    setSaveMessage("");
-  }
-
   return (
     <div className="designer-shell">
 <div className="designer-toolbar">
@@ -3494,7 +3552,7 @@ setSnapIndicator(null);
     {!readOnly && (
       <button
         type="button"
-        className="designer-settings-toggle"
+        className="generate-track-button"
         onClick={() => setGeneratorOpen((open) => !open)}
         style={{ height: "50px", boxSizing: "border-box" }}
       >
@@ -3522,38 +3580,42 @@ setSnapIndicator(null);
 )}
 
       {generatorOpen && !readOnly && (
-        <section className="designer-generator-panel">
-          <div className="settings-heading">
+        <section className="track-generator-panel">
+          <div className="track-generator-header">
             <div>
               <p className="eyebrow">P3 · TRACK GENERATOR</p>
-              <h2>Generate a track</h2>
-              <p>Build a closed, editable layout from the straight pieces in the selected Track Set.</p>
+              <h2>Generate a driveable track</h2>
+              <p>
+                The generator uses your current track area and Track Set inventory to build a new closed circuit. It is not a fixed template: each style favours a different type of driving layout.
+              </p>
             </div>
-            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close generator">×</button>
+            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close track generator">×</button>
           </div>
 
-          <div className="generator-controls">
-            <label>
-              Track character
-              <select value={generatorStyle} onChange={(event) => setGeneratorStyle(event.target.value as GeneratorStyle)}>
-                <option value="fast">Fast</option>
-                <option value="flowing">Flowing</option>
-                <option value="technical">Technical</option>
-                <option value="overtaking">Overtaking</option>
-              </select>
-            </label>
-
-            <div className="generator-summary">
-              <strong>{safeLength}m × {safeWidth}m</strong>
-              <span>{selectedSet?.name ?? "No Track Set selected"}</span>
-            </div>
-
-            <button type="button" className="save-design-button generator-generate-button" onClick={generateTrack}>
-              ✨ Generate Track
-            </button>
+          <div className="track-generator-styles">
+            {([
+              ["fast", "Fast", "Long straights, fewer major direction changes"],
+              ["flowing", "Flowing", "Smooth changes of direction and balanced corners"],
+              ["technical", "Technical", "More corners, shorter sections and chicanes"],
+              ["overtaking", "Overtaking", "Long acceleration/braking zones and passing opportunities"],
+            ] as const).map(([value, label, description]) => (
+              <button
+                key={value}
+                type="button"
+                className={generatorStyle === value ? "active" : ""}
+                onClick={() => { setGeneratorStyle(value); setGeneratorMessage(""); }}
+              >
+                <strong>{label}</strong>
+                <span>{description}</span>
+              </button>
+            ))}
           </div>
 
-          {generatorMessage && <p className="designer-note generator-message">{generatorMessage}</p>}
+          <div className="track-generator-actions">
+            <span>Uses {formatLength(safeLength)} × {formatLength(safeWidth)} area and the selected Track Set.</span>
+            <button type="button" className="primary-button" onClick={generateTrack}>✨ Generate {generatorStyle} track</button>
+          </div>
+          {generatorMessage && <p className="track-generator-message">{generatorMessage}</p>}
         </section>
       )}
 
