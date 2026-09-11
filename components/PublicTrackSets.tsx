@@ -18,7 +18,7 @@ import { formatLength } from "@/lib/formatLength";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval" | "yellow-marker" | "red-marker";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker" | "forty-five" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
@@ -340,7 +340,9 @@ export default function PublicTrackSets() {
                             ? "━◯"
                             : item.type === "yellow-marker"
                               ? "Y"
-                              : "R"}
+                              : item.type === "red-marker"
+                                ? "R"
+                                : "+"}
                       </span>
                       <span>
                         {item.type === "straight"
@@ -349,10 +351,16 @@ export default function PublicTrackSets() {
                             ? "Oval end"
                             : item.type === "yellow-marker"
                               ? "Yellow marker"
-                              : "Red marker"}
+                              : item.type === "red-marker"
+                                ? "Red marker"
+                                : item.type === "forty-five"
+                                  ? "45° Join"
+                                  : item.type === "t-piece"
+                                    ? "T-Piece"
+                                    : "Straight Join"}
                       </span>
                       <strong>
-                        {item.type === "yellow-marker" || item.type === "red-marker"
+                        {item.type === "yellow-marker" || item.type === "red-marker" || item.type === "forty-five" || item.type === "t-piece" || item.type === "straight-join"
                           ? "—"
                           : formatLength(item.length)}
                       </strong>
