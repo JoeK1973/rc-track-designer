@@ -525,6 +525,8 @@ const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([]);
 const [draggingPiece, setDraggingPiece] = useState<Piece | null>(null);
 const [movingId, setMovingId] = useState<string | null>(null);
 const movingIdsRef = useRef<Set<string>>(new Set());
+const movingStartStateRef = useRef<PlacedPiece[] | null>(null);
+const movingDidChangeRef = useRef(false);
 const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
 const [snapIndicator, setSnapIndicator] = useState<{ x: number; y: number } | null>(null);
 const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
@@ -2468,6 +2470,11 @@ function clearSelection() {
         .filter((piece) => nextSelection.has(piece.instanceId) && !piece.locked)
         .map((piece) => piece.instanceId)
     );
+    // Capture the exact pre-move state. We only commit this snapshot to
+    // undo history if the pointer movement actually changes a piece. This
+    // makes a single-piece move and a multi-piece move one clean undo step.
+    movingStartStateRef.current = placedPieces;
+    movingDidChangeRef.current = false;
     setMovingId(instanceId);
   }
 
@@ -3025,7 +3032,7 @@ if (movingId) {
       const snapDeltaX = snappedPosition.x - movedAnchor.x;
       const snapDeltaY = snappedPosition.y - movedAnchor.y;
 
-      return movedCandidates.map((piece) =>
+      const nextPieces = movedCandidates.map((piece) =>
         movingIds.has(piece.instanceId)
           ? {
               ...piece,
@@ -3034,6 +3041,25 @@ if (movingId) {
             }
           : piece
       );
+
+      if (
+        !movingDidChangeRef.current &&
+        movingStartStateRef.current &&
+        nextPieces.some((nextPiece) => {
+          const previousPiece = movingStartStateRef.current?.find(
+            (piece) => piece.instanceId === nextPiece.instanceId
+          );
+          return (
+            previousPiece &&
+            (Math.abs(previousPiece.x - nextPiece.x) > 0.000001 ||
+              Math.abs(previousPiece.y - nextPiece.y) > 0.000001)
+          );
+        })
+      ) {
+        movingDidChangeRef.current = true;
+      }
+
+      return nextPieces;
     });
   }
 }
@@ -3072,6 +3098,23 @@ recordHistory();
   setSelectedPieceId(instanceId);
 }
 
+if (
+  movingDidChangeRef.current &&
+  movingStartStateRef.current
+) {
+  const previousState = movingStartStateRef.current;
+  setUndoStack((current) => [
+    ...current,
+    {
+      placedPieces: previousState,
+      measurements,
+    },
+  ]);
+  setRedoStack([]);
+}
+
+movingStartStateRef.current = null;
+movingDidChangeRef.current = false;
 setDraggingPiece(null);
 setMovingId(null);
 directionArrowDragRef.current = null;
