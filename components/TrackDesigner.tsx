@@ -779,6 +779,9 @@ useEffect(() => {
   };
 }, [user]);
 
+  const safeLength = Math.max(1, Math.min(50, Number(trackLength) || 1));
+  const safeWidth = Math.max(1, Math.min(50, Number(trackWidth) || 1));
+
   const selectedSet = useMemo(
     () => trackSets.find((set) => set.id === selectedSetId),
     [trackSets, selectedSetId]
@@ -861,7 +864,7 @@ useEffect(() => {
     }
 
     return issues;
-  }, [selectedSet, placedPieces]);
+  }, [selectedSet, placedPieces, safeLength, safeWidth]);
 
   const selectedPiece = useMemo(
     () => placedPieces.find((piece) => piece.instanceId === selectedPieceId) ?? null,
@@ -881,9 +884,6 @@ useEffect(() => {
         .filter((length) => Number.isFinite(length) && length > 0)
     )].sort((a, b) => a - b);
   }, [selectedPiece, selectedSet]);
-
-  const safeLength = Math.max(1, Math.min(50, Number(trackLength) || 1));
-  const safeWidth = Math.max(1, Math.min(50, Number(trackWidth) || 1));
 
   function pointToCanvas(clientX: number, clientY: number) {
     const rect = canvasRef.current?.getBoundingClientRect();
