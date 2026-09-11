@@ -1,3 +1,4 @@
+import Link from "next/link";
 import TrackSetManager from "@/components/TrackSetManager";
 
 export default function TrackSetsPage() {
@@ -9,13 +10,12 @@ export default function TrackSetsPage() {
           <h1>My Track Sets</h1>
           <div className="track-sets-page-heading-row">
             <p>Manage the physical track-piece inventories you have created.</p>
-            <button
-              type="button"
+            <Link
+              href="/track-sets/new"
               className="primary-button create-track-set-header-button"
-              onClick={() => { window.location.href = "/track-sets/new"; }}
             >
               <span aria-hidden="true">＋</span> Create Track Set
-            </button>
+            </Link>
           </div>
         </div>
         <TrackSetManager mode="list" />
