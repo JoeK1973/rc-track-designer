@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main>
@@ -12,8 +14,8 @@ export default function Home() {
           </p>
 
           <div className="hero-actions">
-            <button className="primary-button">Create a Track</button>
-            <button className="secondary-button">View My Tracks</button>
+            <Link href="/designer" className="primary-button">Create a Track</Link>
+            <Link href="/tracks" className="secondary-button">View My Tracks</Link>
           </div>
         </div>
 
