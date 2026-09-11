@@ -65,12 +65,10 @@ export default function Header() {
           </Link>
           <div className="nav-dropdown-menu" role="menu">
             <Link href="/track-sets" className="nav-dropdown-item" role="menuitem">
-              <strong>My Track Sets</strong>
-              <span>Manage your track-piece inventories</span>
+              My Track Sets
             </Link>
             <Link href="/public-track-sets" className="nav-dropdown-item" role="menuitem">
-              <strong>Public Track Sets</strong>
-              <span>Browse and copy shared track sets</span>
+              Public Track Sets
             </Link>
           </div>
         </div>
@@ -85,12 +83,10 @@ export default function Header() {
           </Link>
           <div className="nav-dropdown-menu" role="menu">
             <Link href="/account" className="nav-dropdown-item" role="menuitem">
-              <strong>My Tracks</strong>
-              <span>View and manage your saved designs</span>
+              My Tracks
             </Link>
             <Link href="/public-tracks" className="nav-dropdown-item" role="menuitem">
-              <strong>Public Tracks</strong>
-              <span>Browse shared track designs</span>
+              Public Tracks
             </Link>
           </div>
         </div>
