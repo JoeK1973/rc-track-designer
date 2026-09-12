@@ -15,6 +15,7 @@ import {
   deleteField,
   getDoc,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -97,6 +98,23 @@ type PickingListRow = {
   quantity: number;
   section: "Track Pieces" | "Markers" | "Connectors";
 };
+
+type TrackComment = {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  text: string;
+  createdAt?: { toDate?: () => Date };
+};
+
+function formatCommentDate(timestamp?: { toDate?: () => Date }) {
+  if (!timestamp?.toDate) return "Just now";
+  return timestamp.toDate().toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 const normaliseRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
 
@@ -543,6 +561,11 @@ export default function TrackDesigner() {
   const [rostrum, setRostrum] = useState<RostrumPosition>("bottom");
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [pickingListOpen, setPickingListOpen] = useState(false);
+  const [comments, setComments] = useState<TrackComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [commentSaving, setCommentSaving] = useState(false);
+  const [commentError, setCommentError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -826,6 +849,84 @@ useEffect(() => {
     cancelled = true;
   };
 }, [user]);
+
+  useEffect(() => {
+    if (!trackId || trackVisibility !== "public") {
+      setComments([]);
+      setCommentText("");
+      setCommentError("");
+      setCommentsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadComments() {
+      setCommentsLoading(true);
+      setCommentError("");
+      try {
+        const snapshot = await getDocs(
+          query(
+            collection(db, "trackDesigns", trackId, "comments"),
+            orderBy("createdAt", "asc")
+          )
+        );
+        if (cancelled) return;
+        setComments(snapshot.docs.map((commentDoc) => ({
+          id: commentDoc.id,
+          ...(commentDoc.data() as Omit<TrackComment, "id">),
+        })));
+      } catch (loadError) {
+        console.error("Unable to load track comments:", loadError);
+        if (!cancelled) {
+          setComments([]);
+          setCommentError("Unable to load comments for this track.");
+        }
+      } finally {
+        if (!cancelled) setCommentsLoading(false);
+      }
+    }
+
+    void loadComments();
+    return () => { cancelled = true; };
+  }, [trackId, trackVisibility]);
+
+  async function addTrackComment() {
+    if (!user || !trackId || trackVisibility !== "public" || commentSaving) return;
+    const text = commentText.trim();
+    if (!text) return;
+
+    if (!userUsername.trim()) {
+      setCommentError("Your account needs a username before you can comment.");
+      return;
+    }
+
+    setCommentSaving(true);
+    setCommentError("");
+    try {
+      const commentRef = await addDoc(
+        collection(db, "trackDesigns", trackId, "comments"),
+        {
+          authorId: user.uid,
+          authorUsername: userUsername.trim(),
+          text,
+          createdAt: serverTimestamp(),
+        }
+      );
+      setComments((current) => [...current, {
+        id: commentRef.id,
+        authorId: user.uid,
+        authorUsername: userUsername.trim(),
+        text,
+      }]);
+      setCommentText("");
+    } catch (saveError) {
+      console.error("Unable to add track comment:", saveError);
+      setCommentError("Unable to add your comment. Please try again.");
+    } finally {
+      setCommentSaving(false);
+    }
+  }
 
   const safeLength = Math.max(1, Math.min(50, Number(trackLength) || 1));
   const safeWidth = Math.max(1, Math.min(50, Number(trackWidth) || 1));
@@ -4434,6 +4535,70 @@ className={`placed-piece ${piece.type} ${
               </div>
             )}
           </section>
+
+          {trackId && trackVisibility === "public" && (
+            <section className="designer-comments-section">
+              <div className="designer-comments-header">
+                <div>
+                  <p className="eyebrow">TRACK COMMENTS</p>
+                  <h3>Comments</h3>
+                </div>
+                <span className="designer-comments-count">
+                  {comments.length} {comments.length === 1 ? "comment" : "comments"}
+                </span>
+              </div>
+
+              <div className="designer-comments-list">
+                {commentsLoading ? (
+                  <p className="designer-note">Loading comments…</p>
+                ) : comments.length === 0 ? (
+                  <p className="designer-note">No comments yet. Be the first to comment.</p>
+                ) : (
+                  comments.map((comment) => (
+                    <article className="designer-comment" key={comment.id}>
+                      <div className="designer-comment-meta">
+                        <strong>{comment.authorUsername || "Racer"}</strong>
+                        <span>{formatCommentDate(comment.createdAt)}</span>
+                      </div>
+                      <p>{comment.text}</p>
+                    </article>
+                  ))
+                )}
+              </div>
+
+              {commentError && (
+                <p className="designer-comments-error" role="alert">
+                  {commentError}
+                </p>
+              )}
+
+              <form
+                className="designer-comment-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void addTrackComment();
+                }}
+              >
+                <label>
+                  Add a comment
+                  <textarea
+                    value={commentText}
+                    onChange={(event) => setCommentText(event.target.value)}
+                    placeholder="Share a thought about this track…"
+                    maxLength={1000}
+                    rows={4}
+                  />
+                </label>
+                <div className="designer-comment-form-footer">
+                  <span>Commenting as <strong>{userUsername || "Racer"}</strong></span>
+                  <button type="submit" className="primary-button" disabled={commentSaving || !commentText.trim()}>
+                    {commentSaving ? "Posting…" : "Post comment"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
         </section>
 
       </div>
