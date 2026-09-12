@@ -200,7 +200,8 @@ function exportTrackLayoutPdf(
   rostrum: RostrumPosition,
   pieces: PlacedPiece[],
   pickingList: PickingListRow[],
-  directionArrow: DirectionArrow | null
+  directionArrow: DirectionArrow | null,
+  measurements: Measurement[]
 ) {
   const pdf = new jsPDF({
     orientation: "landscape",
@@ -505,6 +506,64 @@ function exportTrackLayoutPdf(
         );
       }
     }
+  }
+
+  // Draw saved measurements on the exported plan. Measurement text uses
+  // the same 9.5pt font size as the track-piece labels above.
+  const drawPdfMeasurement = (measurement: Measurement) => {
+    const startX = toPdfX(measurement.start.x);
+    const startY = toPdfY(measurement.start.y);
+    const endX = toPdfX(measurement.end.x);
+    const endY = toPdfY(measurement.end.y);
+
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const lineLength = Math.hypot(dx, dy);
+    if (lineLength === 0) return;
+
+    const ux = dx / lineLength;
+    const uy = dy / lineLength;
+    const nx = -uy;
+    const ny = ux;
+
+    pdf.setDrawColor(20, 20, 20);
+    pdf.setFillColor(20, 20, 20);
+    pdf.setLineWidth(0.45);
+    pdf.line(startX, startY, endX, endY);
+
+    const arrowLength = Math.min(3.0, Math.max(1.8, lineLength * 0.12));
+    const arrowWidth = Math.min(1.8, arrowLength * 0.65);
+
+    const drawArrowhead = (tipX: number, tipY: number, direction: 1 | -1) => {
+      const baseX = tipX - direction * arrowLength * ux;
+      const baseY = tipY - direction * arrowLength * uy;
+
+      pdf.triangle(
+        tipX,
+        tipY,
+        baseX + arrowWidth * nx,
+        baseY + arrowWidth * ny,
+        baseX - arrowWidth * nx,
+        baseY - arrowWidth * ny,
+        "F"
+      );
+    };
+
+    drawArrowhead(startX, startY, 1);
+    drawArrowhead(endX, endY, -1);
+
+    const midpointX = (startX + endX) / 2;
+    const midpointY = (startY + endY) / 2;
+    const labelOffset = 2.2;
+    const labelX = midpointX + nx * labelOffset;
+    const labelY = midpointY + ny * labelOffset;
+    const label = `${measurement.distance.toFixed(2)} m`;
+
+    drawPdfLabel(label, labelX, labelY);
+  };
+
+  for (const measurement of measurements) {
+    drawPdfMeasurement(measurement);
   }
 
   // Race-direction arrow: an annotation, not a track piece.
@@ -3604,7 +3663,8 @@ setSnapIndicator(null);
           rostrum,
           placedPieces,
           pickingList,
-          directionArrow
+          directionArrow,
+          measurements
         )
       }
       disabled={placedPieces.length === 0}
