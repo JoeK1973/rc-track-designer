@@ -33,8 +33,8 @@ service cloud.firestore {
           && request.resource.data.username is string
           && request.resource.data.usernameKey is string
           && exists(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey))
-          && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == request.auth.uid
-          && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.username == request.resource.data.username);
+          && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.username == request.resource.data.username);
       allow delete: if isAdmin() && userId != request.auth.uid;
     }
 
@@ -49,7 +49,10 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.usernameKey == usernameKey;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
     }
 
     match /trackSets/{trackSetId} {
@@ -158,7 +161,10 @@ service cloud.firestore {
           || (!('username' in profile()) && request.resource.data.authorUsername == profile().displayName)
         );
 
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
     }
   }
 }

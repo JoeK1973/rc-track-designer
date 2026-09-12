@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firestore";
 import { auth } from "@/lib/firebase";
 import { ensureUserProfile } from "@/lib/userProfile";
@@ -76,28 +76,31 @@ export default function Header() {
     setUsernameError("");
 
     try {
-      await runTransaction(db, async (transaction) => {
-        const usernameRef = doc(db, "usernames", usernameKey);
-        const profileRef = doc(db, "profiles", user.uid);
-        const usernameSnapshot = await transaction.get(usernameRef);
+      const usernameRef = doc(db, "usernames", usernameKey);
+      const profileRef = doc(db, "profiles", user.uid);
 
-        if (usernameSnapshot.exists() && usernameSnapshot.data().uid !== user.uid) {
-          throw new Error("That username is already taken. Please choose another one.");
-        }
+      // Claim the username first. A username document can only be created
+      // by its owner, so this also prevents two users claiming the same name.
+      const usernameSnapshot = await getDoc(usernameRef);
+      if (usernameSnapshot.exists() && usernameSnapshot.data().uid !== user.uid) {
+        throw new Error("That username is already taken. Please choose another one.");
+      }
 
-        if (!usernameSnapshot.exists()) {
-          transaction.set(usernameRef, {
-            uid: user.uid,
-            username: trimmedUsername,
-            usernameKey,
-            createdAt: serverTimestamp(),
-          });
-        }
-
-        transaction.update(profileRef, {
+      if (!usernameSnapshot.exists()) {
+        await setDoc(usernameRef, {
+          uid: user.uid,
           username: trimmedUsername,
           usernameKey,
+          createdAt: serverTimestamp(),
         });
+      }
+
+      // Update the profile after the claim exists. This deliberately avoids
+      // a getAfter() transaction dependency, making the flow reliable for
+      // existing accounts as well as newly registered users.
+      await updateDoc(profileRef, {
+        username: trimmedUsername,
+        usernameKey,
       });
 
       setUsername(trimmedUsername);

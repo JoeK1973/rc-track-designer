@@ -15,7 +15,7 @@ import {
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { ensureUserProfile } from "@/lib/userProfile";
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firestore";
 
 type AuthFormProps = {
@@ -72,32 +72,45 @@ export default function AuthForm({ mode }: AuthFormProps) {
           displayName: trimmedDisplayName,
         });
 
+        const usernameRef = doc(db, "usernames", usernameKey);
+        const profileRef = doc(db, "profiles", userCredential.user.uid);
+        let usernameCreatedByThisRegistration = false;
+
         try {
-          await runTransaction(db, async (transaction) => {
-            const usernameRef = doc(db, "usernames", usernameKey);
-            const profileRef = doc(db, "profiles", userCredential.user.uid);
-            const usernameSnapshot = await transaction.get(usernameRef);
+          // Claim the username before creating the profile. The Firestore
+          // rules can then validate the profile against an already-existing
+          // username document, avoiding transaction/getAfter permission
+          // issues for new and existing accounts.
+          const usernameSnapshot = await getDoc(usernameRef);
 
-            if (usernameSnapshot.exists()) {
-              throw new Error("That username is already taken. Please choose another one.");
-            }
+          if (usernameSnapshot.exists()) {
+            throw new Error("That username is already taken. Please choose another one.");
+          }
 
-            transaction.set(usernameRef, {
-              uid: userCredential.user.uid,
-              username: trimmedUsername,
-              usernameKey,
-              createdAt: serverTimestamp(),
-            });
-            transaction.set(profileRef, {
-              email: userCredential.user.email ?? "",
-              displayName: trimmedDisplayName,
-              username: trimmedUsername,
-              usernameKey,
-              role: "user",
-              createdAt: serverTimestamp(),
-            });
+          await setDoc(usernameRef, {
+            uid: userCredential.user.uid,
+            username: trimmedUsername,
+            usernameKey,
+            createdAt: serverTimestamp(),
+          });
+          usernameCreatedByThisRegistration = true;
+
+          await setDoc(profileRef, {
+            email: userCredential.user.email ?? "",
+            displayName: trimmedDisplayName,
+            username: trimmedUsername,
+            usernameKey,
+            role: "user",
+            createdAt: serverTimestamp(),
           });
         } catch (profileError) {
+          if (usernameCreatedByThisRegistration) {
+            try {
+              await deleteDoc(usernameRef);
+            } catch {
+              // Best-effort cleanup before removing the new auth account.
+            }
+          }
           try {
             await deleteUser(userCredential.user);
           } catch {
