@@ -6,6 +6,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   addDoc,
   getDoc,
+  getDocs,
   orderBy,
   doc,
   collection,
@@ -13,6 +14,8 @@ import {
   query,
   serverTimestamp,
   where,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from "firebase/firestore";
 
 import { auth } from "@/lib/firebase";
@@ -335,7 +338,7 @@ export default function PublicTracksPage() {
           orderBy("createdAt", "asc")
         )
       );
-      const loaded = snapshot.docs.map((commentDoc) => ({
+      const loaded = snapshot.docs.map((commentDoc: QueryDocumentSnapshot<DocumentData>) => ({
         id: commentDoc.id,
         ...(commentDoc.data() as Omit<TrackComment, "id">),
       }));
