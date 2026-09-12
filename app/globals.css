@@ -1350,7 +1350,7 @@
 
 .public-track-card-footer {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -4733,4 +4733,90 @@
   .admin-club-form {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ===== USERNAMES & PUBLIC TRACK COMMENTS ===== */
+.auth-field-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.public-track-comments-button {
+  background: #edf1f4;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.public-track-comments-button:hover {
+  background: #e4e9ed;
+}
+.track-comments-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(23,33,43,.52);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.track-comments-modal {
+  width: min(720px, 100%);
+  max-height: min(820px, calc(100vh - 48px));
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(180px, 1fr) auto auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 30px 90px rgba(23,33,43,.25);
+}
+.track-comments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px 26px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.track-comments-header h2 {
+  margin: 5px 0 0;
+  font-size: 28px;
+}
+.track-comments-list {
+  overflow-y: auto;
+  padding: 20px 26px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.track-comment {
+  background: #f7f9fa;
+  border: 1px solid #e9edef;
+  border-radius: 12px;
+  padding: 13px 15px;
+}
+.track-comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+.track-comment-meta strong { color: var(--text); }
+.track-comment-meta span { color: var(--muted); font-size: 12px; }
+.track-comment p { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.track-comments-empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+.track-comments-error { margin: 0 26px 12px; padding: 10px 12px; border-radius: 8px; background: #fff0ee; color: #9f2f20; font-size: 13px; }
+.track-comment-form { padding: 18px 26px 24px; border-top: 1px solid var(--border); display: grid; gap: 12px; }
+.track-comment-form label { display: grid; gap: 7px; font-size: 13px; font-weight: 800; }
+.track-comment-form textarea { width: 100%; resize: vertical; min-height: 88px; padding: 12px 13px; border: 1px solid var(--border); border-radius: 9px; outline: none; font: inherit; line-height: 1.45; }
+.track-comment-form textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(229,75,56,.12); }
+.track-comment-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 12px; }
+.track-comment-form-footer strong { color: var(--text); }
+@media (max-width: 600px) {
+  .track-comments-backdrop { padding: 12px; }
+  .track-comments-modal { max-height: calc(100vh - 24px); }
+  .track-comments-header, .track-comments-list, .track-comment-form { padding-left: 18px; padding-right: 18px; }
+  .track-comments-error { margin-left: 18px; margin-right: 18px; }
+  .track-comment-form-footer { align-items: stretch; flex-direction: column; }
 }

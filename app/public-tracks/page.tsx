@@ -5,6 +5,9 @@ import Link from "next/link";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   addDoc,
+  getDoc,
+  orderBy,
+  doc,
   collection,
   onSnapshot,
   query,
@@ -15,6 +18,7 @@ import {
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
+import { ensureUserProfile } from "@/lib/userProfile";
 
 type PreviewPiece = {
   instanceId: string;
@@ -30,6 +34,7 @@ type TrackDesign = {
   name: string;
   ownerId: string;
   ownerName?: string;
+  ownerUsername?: string;
   ownerEmail?: string;
   visibility?: "private" | "public";
   officialClubTrack?: boolean;
@@ -42,6 +47,15 @@ type TrackDesign = {
   placedPieces: unknown[];
   createdAt?: { toDate?: () => Date };
   updatedAt?: { toDate?: () => Date };
+};
+
+
+type TrackComment = {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  text: string;
+  createdAt?: { toDate?: () => Date };
 };
 
 function TrackPreview({ track }: { track: TrackDesign }) {
@@ -172,12 +186,21 @@ export default function PublicTracksPage() {
   const [copyingTrackId, setCopyingTrackId] = useState<string | null>(null);
   const [qrTrack, setQrTrack] = useState<TrackDesign | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
+  const [commentTrack, setCommentTrack] = useState<TrackDesign | null>(null);
+  const [comments, setComments] = useState<TrackComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [commentSaving, setCommentSaving] = useState(false);
+  const [commentError, setCommentError] = useState("");
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
+  const [userUsername, setUserUsername] = useState("");
 
   useEffect(() => {
     let unsubscribeTracks: (() => void) | undefined;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      setUserUsername(currentUser?.displayName?.trim() || "");
 
       if (unsubscribeTracks) {
         unsubscribeTracks();
@@ -186,9 +209,16 @@ export default function PublicTracksPage() {
 
       if (!currentUser) {
         setTracks([]);
+        setUserUsername("");
         setLoading(false);
         return;
       }
+
+      ensureUserProfile(currentUser)
+        .then((profile) => {
+          setUserUsername(String(profile.username ?? currentUser.displayName ?? "").trim());
+        })
+        .catch(() => setUserUsername(currentUser.displayName?.trim() || ""));
 
       setLoading(true);
       setError("");
@@ -266,7 +296,7 @@ export default function PublicTracksPage() {
       const copiedTrack = await addDoc(collection(db, "trackDesigns"), {
         ownerId: user.uid,
         ownerName: user.displayName || "",
-        ownerEmail: user.email || "",
+        ownerUsername: userUsername || user.displayName || "Racer",
         name: `${track.name || "Untitled Track"} (Copy)`,
         trackLength: Number(track.trackLength) || 12,
         trackWidth: Number(track.trackWidth) || 8,
@@ -288,6 +318,77 @@ export default function PublicTracksPage() {
       console.error(copyError);
       setError("Unable to copy this track. Please try again.");
       setCopyingTrackId(null);
+    }
+  }
+
+  async function openComments(track: TrackDesign) {
+    setCommentTrack(track);
+    setComments([]);
+    setCommentError("");
+    setCommentText("");
+    setCommentsLoading(true);
+
+    try {
+      const snapshot = await getDocs(
+        query(
+          collection(db, "trackDesigns", track.id, "comments"),
+          orderBy("createdAt", "asc")
+        )
+      );
+      const loaded = snapshot.docs.map((commentDoc) => ({
+        id: commentDoc.id,
+        ...(commentDoc.data() as Omit<TrackComment, "id">),
+      }));
+      setComments(loaded);
+      setCommentCounts((current) => ({ ...current, [track.id]: loaded.length }));
+    } catch (error) {
+      console.error(error);
+      setCommentError("Unable to load comments for this track.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }
+
+  async function addComment() {
+    if (!user || !commentTrack || commentSaving) return;
+    const text = commentText.trim();
+    if (!text) return;
+
+    if (!userUsername.trim()) {
+      setCommentError("Your account needs a username before you can comment.");
+      return;
+    }
+
+    setCommentSaving(true);
+    setCommentError("");
+
+    try {
+      const commentRef = await addDoc(
+        collection(db, "trackDesigns", commentTrack.id, "comments"),
+        {
+          authorId: user.uid,
+          authorUsername: userUsername.trim(),
+          text,
+          createdAt: serverTimestamp(),
+        }
+      );
+      const newComment: TrackComment = {
+        id: commentRef.id,
+        authorId: user.uid,
+        authorUsername: userUsername.trim(),
+        text,
+      };
+      setComments((current) => [...current, newComment]);
+      setCommentCounts((current) => ({
+        ...current,
+        [commentTrack.id]: (current[commentTrack.id] ?? 0) + 1,
+      }));
+      setCommentText("");
+    } catch (error) {
+      console.error(error);
+      setCommentError("Unable to add your comment. Please try again.");
+    } finally {
+      setCommentSaving(false);
     }
   }
 
@@ -422,7 +523,7 @@ export default function PublicTracksPage() {
                   </div>
                   <h2>{track.name || "Untitled Track"}</h2>
                   <p>Updated {formatDate(track.updatedAt ?? track.createdAt)}</p>
-                  <p className="public-track-owner">Created by <strong>{track.ownerName || track.ownerEmail || (track.ownerId === user?.uid ? user?.displayName || user?.email : "Track owner")}</strong></p>
+                  <p className="public-track-owner">Created by <strong>{track.ownerUsername || track.ownerName || "Racer"}</strong></p>
                 </div>
                 <span className="saved-track-piece-count">
                   {track.placedPieces?.length ?? 0} pieces
@@ -463,6 +564,13 @@ export default function PublicTracksPage() {
                 </button>
                 <button
                   type="button"
+                  className="public-track-comments-button"
+                  onClick={() => openComments(track)}
+                >
+                  Comments{commentCounts[track.id] ? ` (${commentCounts[track.id]})` : ""}
+                </button>
+                <button
+                  type="button"
                   className="public-track-copy-button"
                   onClick={() => copyTrack(track)}
                   disabled={copyingTrackId !== null}
@@ -472,6 +580,57 @@ export default function PublicTracksPage() {
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {commentTrack && (
+        <div className="track-comments-backdrop" role="presentation" onClick={() => setCommentTrack(null)}>
+          <section className="track-comments-modal" role="dialog" aria-modal="true" aria-labelledby="track-comments-title" onClick={(event) => event.stopPropagation()}>
+            <div className="track-comments-header">
+              <div>
+                <p className="eyebrow">TRACK COMMENTS</p>
+                <h2 id="track-comments-title">{commentTrack.name || "Untitled Track"}</h2>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setCommentTrack(null)} aria-label="Close comments">×</button>
+            </div>
+
+            <div className="track-comments-list">
+              {commentsLoading ? (
+                <p className="track-comments-empty">Loading comments…</p>
+              ) : comments.length === 0 ? (
+                <p className="track-comments-empty">No comments yet. Be the first to comment.</p>
+              ) : comments.map((comment) => (
+                <article className="track-comment" key={comment.id}>
+                  <div className="track-comment-meta">
+                    <strong>{comment.authorUsername || "Racer"}</strong>
+                    <span>{formatDate(comment.createdAt)}</span>
+                  </div>
+                  <p>{comment.text}</p>
+                </article>
+              ))}
+            </div>
+
+            {commentError && <p className="track-comments-error" role="alert">{commentError}</p>}
+
+            <form className="track-comment-form" onSubmit={(event) => { event.preventDefault(); void addComment(); }}>
+              <label>
+                Add a comment
+                <textarea
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                  placeholder="Share a thought about this track…"
+                  maxLength={1000}
+                  rows={4}
+                />
+              </label>
+              <div className="track-comment-form-footer">
+                <span>Commenting as <strong>{userUsername || "Racer"}</strong></span>
+                <button type="submit" className="primary-button" disabled={commentSaving || !commentText.trim()}>
+                  {commentSaving ? "Posting…" : "Post comment"}
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
       )}
 

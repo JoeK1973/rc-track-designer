@@ -24,7 +24,8 @@ service cloud.firestore {
 
     match /profiles/{userId} {
       allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.data.role == 'user';
+        && request.resource.data.role == 'user'
+        && (!('usernameKey' in request.resource.data) || (request.resource.data.usernameKey is string && request.resource.data.username is string && exists(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)) && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == request.auth.uid));
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow update: if isAdmin() && userId != request.auth.uid;
       allow delete: if isAdmin() && userId != request.auth.uid;
@@ -34,6 +35,14 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isAdmin();
       allow update, delete: if isAdmin();
+    }
+
+    match /usernames/{usernameKey} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.usernameKey == usernameKey;
+      allow update, delete: if false;
     }
 
     match /trackSets/{trackSetId} {
@@ -54,6 +63,7 @@ service cloud.firestore {
       );
 
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+        && (!('username' in profile()) || (request.resource.data.ownerUsername is string && request.resource.data.ownerUsername == profile().username))
         && (
           request.resource.data.officialClubTrack != true ||
           (
@@ -123,6 +133,25 @@ service cloud.firestore {
           request.resource.data.officialClubTrack == false
         )
       );
+    }
+
+    match /trackDesigns/{trackId}/comments/{commentId} {
+      allow read: if signedIn()
+        && get(/databases/$(database)/documents/trackDesigns/$(trackId)).data.visibility == 'public';
+
+      allow create: if signedIn()
+        && get(/databases/$(database)/documents/trackDesigns/$(trackId)).data.visibility == 'public'
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorUsername is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && (
+          ('username' in profile() && request.resource.data.authorUsername == profile().username)
+          || (!('username' in profile()) && request.resource.data.authorUsername == profile().displayName)
+        );
+
+      allow update, delete: if false;
     }
   }
 }

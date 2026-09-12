@@ -361,19 +361,20 @@ export default function AdminPage() {
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
-                <tr><th>User</th><th>Email</th><th>Role</th><th>Club</th><th>Created</th><th aria-label="Actions" /></tr>
+                <tr><th>User</th><th>Username</th><th>Email</th><th>Role</th><th>Club</th><th>Created</th><th aria-label="Actions" /></tr>
               </thead>
               <tbody>
                 {loadingUsers ? (
-                  <tr><td colSpan={6} className="admin-table-message">Loading users…</td></tr>
+                  <tr><td colSpan={7} className="admin-table-message">Loading users…</td></tr>
                 ) : filteredProfiles.length === 0 ? (
-                  <tr><td colSpan={6} className="admin-table-message">{profiles.length === 0 ? "No user profiles found." : "No users match your search."}</td></tr>
+                  <tr><td colSpan={7} className="admin-table-message">{profiles.length === 0 ? "No user profiles found." : "No users match your search."}</td></tr>
                 ) : filteredProfiles.map((profile) => {
                   const isCurrentUser = profile.id === user.uid;
                   const isUpdating = updatingId === profile.id;
                   return (
                     <tr key={profile.id}>
                       <td><div className="admin-user-name">{profile.displayName || "Unnamed user"}{isCurrentUser && <span className="admin-you">You</span>}</div></td>
+                      <td className="admin-email-cell">{profile.username || "—"}</td>
                       <td className="admin-email-cell">{profile.email || "—"}</td>
                       <td><span className={`admin-role-badge admin-role-${profile.role}`}>{roleLabels[profile.role]}</span></td>
                       <td className="admin-club-cell">

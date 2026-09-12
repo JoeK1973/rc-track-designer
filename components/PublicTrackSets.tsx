@@ -30,6 +30,7 @@ type TrackSet = {
   pieces: TrackPiece[];
   ownerId: string;
   ownerName?: string;
+  ownerUsername?: string;
   ownerEmail?: string;
   visibility?: "private" | "public";
   officialClubTrackSet?: boolean;
@@ -46,7 +47,7 @@ function getTimestamp(trackSet: TrackSet) {
 }
 
 function getCreator(trackSet: TrackSet) {
-  return trackSet.ownerName || trackSet.ownerEmail || "Track set owner";
+  return trackSet.ownerUsername || trackSet.ownerName || "Track set owner";
 }
 
 function getPieceSummary(pieces: TrackPiece[]) {
@@ -202,7 +203,7 @@ export default function PublicTrackSets() {
         description: trackSet.description ?? "",
         ownerId: user.uid,
         ownerName: user.displayName ?? "",
-        ownerEmail: user.email ?? "",
+        ownerUsername: user.displayName ?? "",
         pieces: trackSet.pieces.map((piece) => ({
           id: crypto.randomUUID(),
           type: piece.type,

@@ -12,6 +12,7 @@ import {
   addDoc,
   collection,
   doc,
+  deleteField,
   getDoc,
   onSnapshot,
   query,
@@ -575,6 +576,7 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [trackLoadError, setTrackLoadError] = useState("");
   const [trackVisibility, setTrackVisibility] = useState<TrackVisibility>("private");
   const [userRole, setUserRole] = useState<UserRole>("user");
+  const [userUsername, setUserUsername] = useState("");
   const [userClubId, setUserClubId] = useState<string | null>(null);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [officialClubTrack, setOfficialClubTrack] = useState(false);
@@ -604,6 +606,7 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
         try {
           const profile = await ensureUserProfile(currentUser);
           setUserRole(profile.role);
+          setUserUsername(profile.username?.trim() || currentUser.displayName?.trim() || "Racer");
           setUserClubId(profile.clubId ?? null);
           if (profile.role === "admin") {
             const clubSnapshot = await getDocs(collection(db, "clubs"));
@@ -617,11 +620,13 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
         } catch (profileError) {
           console.error("Unable to load user profile:", profileError);
           setUserRole("user");
+          setUserUsername("");
           setUserClubId(null);
           setClubs([]);
         }
       } else {
         setUserRole("user");
+        setUserUsername("");
         setUserClubId(null);
         setClubs([]);
       }
@@ -2945,7 +2950,7 @@ async function copyPublicTrack() {
       {
         ownerId: user.uid,
         ownerName: user.displayName || "",
-        ownerEmail: user.email || "",
+        ownerUsername: userUsername,
         name: `${designName.trim() || "Untitled Track"} (Copy)`,
         trackLength: safeLength,
         trackWidth: safeWidth,
@@ -3057,7 +3062,7 @@ async function saveTrackDesign() {
     const trackData = {
       ownerId: user.uid,
       ownerName: user.displayName || "",
-      ownerEmail: user.email || "",
+      ownerUsername: userUsername,
       name: trimmedName,
       trackLength: safeLength,
       trackWidth: safeWidth,
@@ -3076,6 +3081,7 @@ async function saveTrackDesign() {
             officialClubTrackAt: officialClubTrack ? serverTimestamp() : null,
           }),
       updatedAt: serverTimestamp(),
+      ...(trackId && (trackVisibility === "public" || officialClubTrack) ? { ownerEmail: deleteField() } : {}),
     };
 
     if (trackId) {

@@ -794,7 +794,7 @@ export default function AccountPage() {
 
           {user && (
             <p>
-              Signed in as <strong>{user.email}</strong>
+              Signed in as <strong>{user.displayName || "Racer"}</strong>
             </p>
           )}
         </div>

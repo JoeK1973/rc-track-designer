@@ -11,9 +11,12 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
+  deleteUser,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { ensureUserProfile } from "@/lib/userProfile";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firestore";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -22,6 +25,7 @@ type AuthFormProps = {
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -41,9 +45,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
         const trimmedDisplayName = displayName.trim();
+        const trimmedUsername = username.trim();
+        const usernameKey = trimmedUsername.toLowerCase();
 
         if (!trimmedDisplayName) {
           setErrorMessage("Please enter your name.");
+          setLoading(false);
+          return;
+        }
+
+        if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(trimmedUsername)) {
+          setErrorMessage(
+            "Username must be 3–24 characters and use only letters, numbers, dots, underscores or hyphens."
+          );
           setLoading(false);
           return;
         }
@@ -58,8 +72,42 @@ export default function AuthForm({ mode }: AuthFormProps) {
           displayName: trimmedDisplayName,
         });
 
-        await ensureUserProfile(userCredential.user);
+        try {
+          await runTransaction(db, async (transaction) => {
+            const usernameRef = doc(db, "usernames", usernameKey);
+            const profileRef = doc(db, "profiles", userCredential.user.uid);
+            const usernameSnapshot = await transaction.get(usernameRef);
 
+            if (usernameSnapshot.exists()) {
+              throw new Error("That username is already taken. Please choose another one.");
+            }
+
+            transaction.set(usernameRef, {
+              uid: userCredential.user.uid,
+              username: trimmedUsername,
+              usernameKey,
+              createdAt: serverTimestamp(),
+            });
+            transaction.set(profileRef, {
+              email: userCredential.user.email ?? "",
+              displayName: trimmedDisplayName,
+              username: trimmedUsername,
+              usernameKey,
+              role: "user",
+              createdAt: serverTimestamp(),
+            });
+          });
+        } catch (profileError) {
+          try {
+            await deleteUser(userCredential.user);
+          } catch {
+            // If cleanup is not possible, the useful error below is still shown.
+          }
+          if (profileError instanceof Error) throw profileError;
+          throw new Error("Unable to create your user profile. Please try again.");
+        }
+
+        await ensureUserProfile(userCredential.user);
         await sendEmailVerification(userCredential.user);
       }
 
@@ -133,6 +181,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
       {!isLogin && (
+        <>
         <label>
           Your name
           <input
@@ -145,6 +194,22 @@ export default function AuthForm({ mode }: AuthFormProps) {
             required
           />
         </label>
+
+        <label>
+          Username
+          <input
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value.replace(/\s/g, ""))}
+            placeholder="e.g. JoeK"
+            minLength={3}
+            maxLength={24}
+            autoComplete="username"
+            required
+          />
+          <span className="auth-field-hint">This is the name other racers will see when you publish tracks or comment.</span>
+        </label>
+        </>
       )}
 
       <label>

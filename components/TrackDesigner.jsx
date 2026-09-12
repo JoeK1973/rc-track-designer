@@ -1959,7 +1959,7 @@ const inventoryIssues = useMemo(() => {
             const copiedTrack = await addDoc(collection(db, "trackDesigns"), {
                 ownerId: user.uid,
                 ownerName: user.displayName || "",
-                ownerEmail: user.email || "",
+                
                 name: `${designName.trim() || "Untitled Track"} (Copy)`,
                 trackLength: safeLength,
                 trackWidth: safeWidth,
@@ -2003,7 +2003,7 @@ const inventoryIssues = useMemo(() => {
             const trackData = {
                 ownerId: user.uid,
                 ownerName: user.displayName || "",
-                ownerEmail: user.email || "",
+                
                 name: trimmedName,
                 trackLength: safeLength,
                 trackWidth: safeWidth,

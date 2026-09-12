@@ -7,6 +7,8 @@ export type UserRole = "user" | "clubRep" | "admin";
 export type UserProfile = {
   email: string;
   displayName: string;
+  username?: string;
+  usernameKey?: string;
   role: UserRole;
   clubId?: string | null;
   createdAt?: unknown;
