@@ -748,7 +748,8 @@
   height:3px;
   background:var(--accent);
   transform-origin:0 50%;
-  pointer-events:none;
+  pointer-events:auto;
+  cursor:pointer;
   z-index:25;
 }
 
@@ -4773,3 +4774,18 @@
 }
 
 .username-setup-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(23,33,43,.58);display:grid;place-items:center;padding:24px}.username-setup-modal{width:min(100%,520px);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:34px;box-shadow:0 24px 80px rgba(23,33,43,.25)}.username-setup-modal h2{font-size:34px;letter-spacing:-.03em;margin:8px 0 12px}.username-setup-modal>p:not(.eyebrow){color:var(--muted);line-height:1.55;margin:0 0 24px}.username-setup-form{display:grid;gap:12px}.username-setup-form label{display:grid;gap:8px;font-weight:700;font-size:14px}.username-setup-form input{width:100%;padding:14px;border:1px solid var(--border);border-radius:8px;outline:none;background:#fff}.username-setup-form input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(229,75,56,.12)}.username-setup-form .primary-button{margin-top:8px}.auth-field-hint{display:block;color:var(--muted);font-size:12px;line-height:1.4}.username-setup-modal .auth-error{margin-top:4px}@media(max-width:520px){.username-setup-modal{padding:26px 22px}.username-setup-modal h2{font-size:29px}}
+
+.measurement-line.selected { box-shadow: 0 0 0 3px rgba(229,75,56,.25); }
+.measurement-line.selected .measurement-label { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.measure-delete-button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.measure-delete-button:disabled { opacity: .45; cursor: not-allowed; }
+.designer-comment-meta { justify-content: space-between; align-items: flex-start; }
+.designer-comment-meta > div:first-child { display:flex; align-items:center; gap:10px; }
+.designer-comment-actions, .designer-comment-edit-actions { display:flex; gap:8px; }
+.designer-comment-actions button, .designer-comment-edit-actions button { border:1px solid var(--border, #d9dee5); background:var(--surface, #fff); color:var(--text, #202733); border-radius:7px; padding:6px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.designer-comment-actions button:last-child { color:#a83225; }
+.designer-comment-actions button:disabled, .designer-comment-edit-actions button:disabled { opacity:.5; cursor:not-allowed; }
+.designer-comment-edit { display:flex; flex-direction:column; gap:9px; }
+.designer-comment-edit textarea { width:100%; box-sizing:border-box; resize:vertical; padding:10px 11px; border:1px solid var(--border, #d9dee5); border-radius:8px; font:inherit; line-height:1.45; }
+.designer-comment-edit textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(229,75,56,.12); outline:none; }
+.designer-comment-edit-actions { justify-content:flex-end; }

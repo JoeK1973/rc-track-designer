@@ -11,6 +11,7 @@ import {
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   deleteField,
   getDoc,
@@ -566,6 +567,9 @@ export default function TrackDesigner() {
   const [commentText, setCommentText] = useState("");
   const [commentSaving, setCommentSaving] = useState(false);
   const [commentError, setCommentError] = useState("");
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
+  const [commentActionId, setCommentActionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -586,6 +590,7 @@ const [collidingPieceIds, setCollidingPieceIds] = useState<string[]>([]);
 const [measureMode, setMeasureMode] = useState(false);
 const [measurementStart, setMeasurementStart] = useState<CanvasPoint | null>(null);
 const [measurements, setMeasurements] = useState<Measurement[]>([]);
+const [selectedMeasurementIndex, setSelectedMeasurementIndex] = useState<number | null>(null);
 const [directionArrow, setDirectionArrow] = useState<DirectionArrow | null>(null);
 const directionArrowDragRef = useRef<{ offsetX: number; offsetY: number } | null>(null);
 const [measurementCurrent, setMeasurementCurrent] = useState<CanvasPoint | null>(null);
@@ -826,6 +831,22 @@ useEffect(() => {
           : []
       );
 
+      const savedMeasurements = Array.isArray(data.measurements)
+        ? data.measurements
+            .map((measurement: unknown) => {
+              const item = measurement as Partial<Measurement> | null;
+              if (!item || !item.start || !item.end) return null;
+              const start = { x: Number(item.start.x), y: Number(item.start.y) };
+              const end = { x: Number(item.end.x), y: Number(item.end.y) };
+              const distance = Number(item.distance);
+              if (![start.x, start.y, end.x, end.y, distance].every(Number.isFinite)) return null;
+              return { start, end, distance };
+            })
+            .filter((measurement): measurement is Measurement => measurement !== null)
+        : [];
+      setMeasurements(savedMeasurements);
+      setSelectedMeasurementIndex(null);
+
       setSelectedPieceId(null);
       setSettingsOpen(false);
     } catch (loadError) {
@@ -927,6 +948,71 @@ useEffect(() => {
       setCommentError("Unable to add your comment. Please try again.");
     } finally {
       setCommentSaving(false);
+    }
+  }
+
+  function beginEditComment(comment: TrackComment) {
+    if (!user || comment.authorId !== user.uid) return;
+    setEditingCommentId(comment.id);
+    setEditingCommentText(comment.text);
+    setCommentError("");
+  }
+
+  function cancelEditComment() {
+    if (commentActionId) return;
+    setEditingCommentId(null);
+    setEditingCommentText("");
+  }
+
+  async function saveEditedComment() {
+    if (!user || !trackId || !editingCommentId || commentActionId) return;
+    const text = editingCommentText.trim();
+    if (!text) {
+      setCommentError("Comment cannot be empty.");
+      return;
+    }
+
+    setCommentActionId(editingCommentId);
+    setCommentError("");
+    try {
+      await updateDoc(
+        doc(db, "trackDesigns", trackId, "comments", editingCommentId),
+        { text }
+      );
+      setComments((current) => current.map((comment) =>
+        comment.id === editingCommentId ? { ...comment, text } : comment
+      ));
+      setEditingCommentId(null);
+      setEditingCommentText("");
+    } catch (saveError) {
+      console.error("Unable to edit track comment:", saveError);
+      setCommentError("Unable to save your comment. Please try again.");
+    } finally {
+      setCommentActionId(null);
+    }
+  }
+
+  async function deleteTrackComment(commentId: string) {
+    if (!user || !trackId || commentActionId) return;
+    const comment = comments.find((item) => item.id === commentId);
+    if (!comment || comment.authorId !== user.uid) return;
+
+    if (!window.confirm("Delete this comment?")) return;
+
+    setCommentActionId(commentId);
+    setCommentError("");
+    try {
+      await deleteDoc(doc(db, "trackDesigns", trackId, "comments", commentId));
+      setComments((current) => current.filter((item) => item.id !== commentId));
+      if (editingCommentId === commentId) {
+        setEditingCommentId(null);
+        setEditingCommentText("");
+      }
+    } catch (deleteError) {
+      console.error("Unable to delete track comment:", deleteError);
+      setCommentError("Unable to delete your comment. Please try again.");
+    } finally {
+      setCommentActionId(null);
     }
   }
 
@@ -2593,6 +2679,7 @@ function selectPiece(
 
   event.stopPropagation();
   event.preventDefault();
+  setSelectedMeasurementIndex(null);
 
   const multiSelect = event.ctrlKey || event.metaKey || event.shiftKey;
 
@@ -2620,12 +2707,14 @@ function selectPiece(
 function clearSelection() {
   setSelectedPieceId(null);
   setSelectedPieceIds(new Set());
+  setSelectedMeasurementIndex(null);
 }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
     if (readOnly) return;
     event.stopPropagation();
     event.preventDefault();
+    setSelectedMeasurementIndex(null);
 
     const multiSelect = event.ctrlKey || event.metaKey || event.shiftKey;
 
@@ -2914,6 +3003,18 @@ function deleteSelected() {
   setSaveMessage('');
 }
 
+function deleteSelectedMeasurement() {
+  if (readOnly || selectedMeasurementIndex === null) return;
+  if (!measurements[selectedMeasurementIndex]) return;
+
+  recordHistory();
+  setMeasurements((current) =>
+    current.filter((_, index) => index !== selectedMeasurementIndex)
+  );
+  setSelectedMeasurementIndex(null);
+  setSaveMessage("");
+}
+
 function undo() {
   if (readOnly || undoStack.length === 0) return;
 
@@ -2986,6 +3087,11 @@ useEffect(() => {
     }
 
     if (event.key === "Delete" || event.key === "Backspace") {
+      if (selectedMeasurementIndex !== null) {
+        event.preventDefault();
+        deleteSelectedMeasurement();
+        return;
+      }
       if (selectedPieceIdsRef.current.size === 0) return;
       event.preventDefault();
       deleteSelected();
@@ -3030,6 +3136,7 @@ useEffect(() => {
   movingId,
   draggingPiece,
   selectedPieceId,
+  selectedMeasurementIndex,
   undoStack.length,
   redoStack.length,
   placedPieces,
@@ -3060,6 +3167,7 @@ async function copyPublicTrack() {
         rostrum,
         trackSetId: selectedSetId,
         placedPieces,
+        measurements,
         directionArrow,
         visibility: "private",
         createdAt: serverTimestamp(),
@@ -3172,6 +3280,7 @@ async function saveTrackDesign() {
       rostrum,
       trackSetId: selectedSetId,
       placedPieces,
+      measurements,
       directionArrow,
       visibility: officialClubTrack ? "public" : trackVisibility,
       ...(trackId
@@ -3929,9 +4038,19 @@ inventoryIssues.length === 0 ? (
             setMeasurementStart(null);
             setMeasurementCurrent(null);
             setMeasurementSnapPoint(null);
+            setSelectedMeasurementIndex(null);
           }}
         >
           {measureMode ? "Exit Measure" : "Measure"}
+        </button>
+        <button
+          type="button"
+          className="measure-delete-button"
+          onClick={deleteSelectedMeasurement}
+          disabled={readOnly || selectedMeasurementIndex === null}
+          title="Delete selected measurement"
+        >
+          Delete measurement
         </button>
       </div>
     </div>
@@ -4033,6 +4152,7 @@ inventoryIssues.length === 0 ? (
     setMeasurementStart(null);
     setMeasurementCurrent(null);
     setMeasurementSnapPoint(null);
+    setSelectedMeasurementIndex(null);
     return;
   }
 
@@ -4157,6 +4277,7 @@ className={`placed-piece ${piece.type} ${
     setMeasurementStart(null);
     setMeasurementCurrent(null);
     setMeasurementSnapPoint(null);
+    setSelectedMeasurementIndex(null);
     return;
   }
 
@@ -4330,12 +4451,20 @@ className={`placed-piece ${piece.type} ${
   return (
     <div
       key={`measurement-${index}`}
-      className="measurement-line"
+      className={`measurement-line ${selectedMeasurementIndex === index ? "selected" : ""}`}
+      onPointerDown={(event) => {
+        if (measureMode) return;
+        event.stopPropagation();
+        setSelectedMeasurementIndex(index);
+        setSelectedPieceId(null);
+        setSelectedPieceIds(new Set());
+      }}
       style={{
         left: `${line.left}%`,
         top: `${line.top}%`,
         width: `${line.width}px`,
         transform: `rotate(${line.angle}deg)`,
+        pointerEvents: measureMode ? "none" : "auto",
       }}
     >
       <span className="measurement-arrow measurement-arrow-start"></span>
@@ -4556,15 +4685,50 @@ className={`placed-piece ${piece.type} ${
                 ) : comments.length === 0 ? (
                   <p className="designer-note">No comments yet. Be the first to comment.</p>
                 ) : (
-                  comments.map((comment) => (
-                    <article className="designer-comment" key={comment.id}>
-                      <div className="designer-comment-meta">
-                        <strong>{comment.authorUsername || "Racer"}</strong>
-                        <span>{formatCommentDate(comment.createdAt)}</span>
-                      </div>
-                      <p>{comment.text}</p>
-                    </article>
-                  ))
+                  comments.map((comment) => {
+                    const isOwnComment = user?.uid === comment.authorId;
+                    const isEditing = editingCommentId === comment.id;
+                    const isActing = commentActionId === comment.id;
+
+                    return (
+                      <article className="designer-comment" key={comment.id}>
+                        <div className="designer-comment-meta">
+                          <div>
+                            <strong>{comment.authorUsername || "Racer"}</strong>
+                            <span>{formatCommentDate(comment.createdAt)}</span>
+                          </div>
+                          {isOwnComment && !isEditing && (
+                            <div className="designer-comment-actions">
+                              <button type="button" onClick={() => beginEditComment(comment)} disabled={!!commentActionId}>Edit</button>
+                              <button type="button" onClick={() => void deleteTrackComment(comment.id)} disabled={!!commentActionId}>
+                                {isActing ? "Deleting…" : "Delete"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {isEditing ? (
+                          <div className="designer-comment-edit">
+                            <textarea
+                              value={editingCommentText}
+                              onChange={(event) => setEditingCommentText(event.target.value)}
+                              maxLength={1000}
+                              rows={4}
+                              autoFocus
+                            />
+                            <div className="designer-comment-edit-actions">
+                              <button type="button" onClick={cancelEditComment} disabled={isActing}>Cancel</button>
+                              <button type="button" className="primary-button" onClick={() => void saveEditedComment()} disabled={isActing || !editingCommentText.trim()}>
+                                {isActing ? "Saving…" : "Save changes"}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p>{comment.text}</p>
+                        )}
+                      </article>
+                    );
+                  })
                 )}
               </div>
 
