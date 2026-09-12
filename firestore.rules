@@ -27,7 +27,14 @@ service cloud.firestore {
         && request.resource.data.role == 'user'
         && (!('usernameKey' in request.resource.data) || (request.resource.data.usernameKey is string && request.resource.data.username is string && exists(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)) && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == request.auth.uid));
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-      allow update: if isAdmin() && userId != request.auth.uid;
+      allow update: if (isAdmin() && userId != request.auth.uid)
+        || (signedIn() && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'usernameKey'])
+          && request.resource.data.username is string
+          && request.resource.data.usernameKey is string
+          && exists(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey))
+          && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.username == request.resource.data.username);
       allow delete: if isAdmin() && userId != request.auth.uid;
     }
 
