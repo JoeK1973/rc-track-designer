@@ -549,6 +549,7 @@ export default function AccountPage() {
   const [tracks, setTracks] = useState<TrackDesign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sortOrder, setSortOrder] = useState<"name-asc" | "name-desc" | "recent">("recent");
   const [deletingTrackId, setDeletingTrackId] = useState<string | null>(null);
 
   // IMPORTANT: export mode is deliberately false on every fresh page load.
@@ -629,6 +630,23 @@ export default function AccountPage() {
       year: "numeric",
     });
   }
+
+  const sortedTracks = useMemo(() => {
+    return [...tracks].sort((a, b) => {
+      if (sortOrder === "recent") {
+        const aTime = a.updatedAt?.toDate?.()?.getTime() ?? a.createdAt?.toDate?.()?.getTime() ?? 0;
+        const bTime = b.updatedAt?.toDate?.()?.getTime() ?? b.createdAt?.toDate?.()?.getTime() ?? 0;
+        return bTime - aTime;
+      }
+
+      const comparison = (a.name || "Untitled Track").localeCompare(
+        b.name || "Untitled Track",
+        "en",
+        { numeric: true, sensitivity: "base" }
+      );
+      return sortOrder === "name-asc" ? comparison : -comparison;
+    });
+  }, [tracks, sortOrder]);
 
   const selectedTracks = useMemo(
     () =>
@@ -895,8 +913,26 @@ export default function AccountPage() {
       {!loading &&
         !error &&
         tracks.length > 0 && (
-          <div className="saved-tracks-grid">
-            {tracks.map((track) => (
+          <>
+            <div className="tracks-list-tools">
+              <label className="tracks-sort-control">
+                <span>Sort tracks</span>
+                <select
+                  value={sortOrder}
+                  onChange={(event) =>
+                    setSortOrder(event.target.value as "name-asc" | "name-desc" | "recent")
+                  }
+                  aria-label="Sort my tracks"
+                >
+                  <option value="recent">Most recent</option>
+                  <option value="name-asc">Name (A–Z)</option>
+                  <option value="name-desc">Name (Z–A)</option>
+                </select>
+              </label>
+              <span className="tracks-sort-count">{tracks.length} {tracks.length === 1 ? "track" : "tracks"}</span>
+            </div>
+            <div className="saved-tracks-grid">
+            {sortedTracks.map((track) => (
               <article
                 className={`saved-track-card ${
                   exportMode &&
@@ -998,7 +1034,8 @@ export default function AccountPage() {
                 </div>
               </article>
             ))}
-          </div>
+            </div>
+          </>
         )}
     </main>
   );

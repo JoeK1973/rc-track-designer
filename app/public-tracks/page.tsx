@@ -168,6 +168,7 @@ export default function PublicTracksPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<"name-asc" | "name-desc" | "recent">("recent");
   const [copyingTrackId, setCopyingTrackId] = useState<string | null>(null);
   const [qrTrack, setQrTrack] = useState<TrackDesign | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
@@ -233,12 +234,27 @@ export default function PublicTracksPage() {
 
   const filteredTracks = useMemo(() => {
     const queryText = search.trim().toLowerCase();
-    if (!queryText) return tracks;
+    const matchingTracks = queryText
+      ? tracks.filter((track) =>
+          (track.name || "Untitled Track").toLowerCase().includes(queryText)
+        )
+      : tracks;
 
-    return tracks.filter((track) =>
-      track.name.toLowerCase().includes(queryText)
-    );
-  }, [tracks, search]);
+    return [...matchingTracks].sort((a, b) => {
+      if (sortOrder === "recent") {
+        const aTime = a.updatedAt?.toDate?.()?.getTime() ?? a.createdAt?.toDate?.()?.getTime() ?? 0;
+        const bTime = b.updatedAt?.toDate?.()?.getTime() ?? b.createdAt?.toDate?.()?.getTime() ?? 0;
+        return bTime - aTime;
+      }
+
+      const comparison = (a.name || "Untitled Track").localeCompare(
+        b.name || "Untitled Track",
+        "en",
+        { numeric: true, sensitivity: "base" }
+      );
+      return sortOrder === "name-asc" ? comparison : -comparison;
+    });
+  }, [tracks, search, sortOrder]);
 
   async function copyTrack(track: TrackDesign) {
     if (!user || copyingTrackId) return;
@@ -333,6 +349,20 @@ export default function PublicTracksPage() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by track name"
             />
+          </label>
+          <label className="public-tracks-sort">
+            <span>Sort tracks</span>
+            <select
+              value={sortOrder}
+              onChange={(event) =>
+                setSortOrder(event.target.value as "name-asc" | "name-desc" | "recent")
+              }
+              aria-label="Sort public tracks"
+            >
+              <option value="recent">Most recent</option>
+              <option value="name-asc">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+            </select>
           </label>
           <span className="public-tracks-count">
             {filteredTracks.length} of {tracks.length} tracks
