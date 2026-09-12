@@ -96,17 +96,20 @@ service cloud.firestore {
           )
         );
 
+      // Track owners may save all normal track-design fields. Official-track
+      // fields are protected and can only be changed through the dedicated
+      // admin/club-representative workflow below.
       allow update: if signedIn() && (
         (
           resource.data.ownerId == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasNone([
+          request.resource.data.ownerId == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'officialClubTrack',
             'officialClubId',
             'officialClubName',
             'officialClubTrackBy',
             'officialClubTrackAt'
-          ]) &&
-          (!('officialClubTrack' in request.resource.data) || request.resource.data.officialClubTrack != true || request.resource.data.visibility == 'public')
+          ])
         )
         || isOfficialTrackUpdateAllowed()
       );
