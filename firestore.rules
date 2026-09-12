@@ -106,7 +106,7 @@ service cloud.firestore {
             'officialClubTrackBy',
             'officialClubTrackAt'
           ]) &&
-          (request.resource.data.officialClubTrack != true || request.resource.data.visibility == 'public')
+          (!('officialClubTrack' in request.resource.data) || request.resource.data.officialClubTrack != true || request.resource.data.visibility == 'public')
         )
         || isOfficialTrackUpdateAllowed()
       );
