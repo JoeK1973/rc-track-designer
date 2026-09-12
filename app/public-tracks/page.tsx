@@ -176,6 +176,7 @@ export default function PublicTracksPage() {
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"name-asc" | "name-desc" | "recent">("recent");
   const [copyingTrackId, setCopyingTrackId] = useState<string | null>(null);
+  const [userUsername, setUserUsername] = useState("");
   const [qrTrack, setQrTrack] = useState<TrackDesign | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
 

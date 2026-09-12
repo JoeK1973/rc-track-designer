@@ -859,6 +859,7 @@ useEffect(() => {
       return;
     }
 
+    const currentTrackId = trackId;
     let cancelled = false;
 
     async function loadComments() {
@@ -867,7 +868,7 @@ useEffect(() => {
       try {
         const snapshot = await getDocs(
           query(
-            collection(db, "trackDesigns", trackId, "comments"),
+            collection(db, "trackDesigns", currentTrackId, "comments"),
             orderBy("createdAt", "asc")
           )
         );
@@ -901,11 +902,12 @@ useEffect(() => {
       return;
     }
 
+    const currentTrackId = trackId;
     setCommentSaving(true);
     setCommentError("");
     try {
       const commentRef = await addDoc(
-        collection(db, "trackDesigns", trackId, "comments"),
+        collection(db, "trackDesigns", currentTrackId, "comments"),
         {
           authorId: user.uid,
           authorUsername: userUsername.trim(),
