@@ -510,6 +510,8 @@ function exportTrackLayoutPdf(
 
   // Draw saved measurements on the exported plan. Measurement text uses
   // the same 9.5pt font size as the track-piece labels above.
+  // Dimension arrows point outward, with the dimension text centred on the
+  // dimension line, matching a conventional engineering drawing.
   const drawPdfMeasurement = (measurement: Measurement) => {
     const startX = toPdfX(measurement.start.x);
     const startY = toPdfY(measurement.start.y);
@@ -549,17 +551,44 @@ function exportTrackLayoutPdf(
       );
     };
 
-    drawArrowhead(startX, startY, 1);
-    drawArrowhead(endX, endY, -1);
+    // Point away from the measured distance: left/start arrow points left
+    // and right/end arrow points right (or equivalently outward along any
+    // measurement orientation).
+    drawArrowhead(startX, startY, -1);
+    drawArrowhead(endX, endY, 1);
 
     const midpointX = (startX + endX) / 2;
     const midpointY = (startY + endY) / 2;
-    const labelOffset = 2.2;
-    const labelX = midpointX + nx * labelOffset;
-    const labelY = midpointY + ny * labelOffset;
     const label = `${measurement.distance.toFixed(2)} m`;
 
-    drawPdfLabel(label, labelX, labelY);
+    // Cover the dimension line immediately behind the centred text, as in
+    // a conventional dimension annotation.
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9.5);
+    const textWidth = pdf.getTextWidth(label);
+    const textHeight = 6.2;
+    const paddingX = 1.8;
+    const paddingY = 1.5;
+    const boxWidth = textWidth + paddingX * 2;
+    const boxHeight = textHeight;
+    const labelX = midpointX;
+    const labelY = midpointY;
+
+    pdf.setFillColor(255, 255, 255);
+    pdf.setDrawColor(255, 255, 255);
+    pdf.rect(
+      labelX - boxWidth / 2,
+      labelY - boxHeight / 2,
+      boxWidth,
+      boxHeight,
+      "F"
+    );
+
+    pdf.setTextColor(20, 20, 20);
+    pdf.text(label, labelX, labelY + paddingY - 0.2, {
+      align: "center",
+    });
+    pdf.setTextColor(0, 0, 0);
   };
 
   for (const measurement of measurements) {
