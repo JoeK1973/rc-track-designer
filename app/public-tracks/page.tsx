@@ -32,6 +32,9 @@ type TrackDesign = {
   ownerName?: string;
   ownerEmail?: string;
   visibility?: "private" | "public";
+  officialClubTrack?: boolean;
+  officialClubId?: string | null;
+  officialClubName?: string | null;
   trackLength: number;
   trackWidth: number;
   rostrum: string;
@@ -381,7 +384,12 @@ export default function PublicTracksPage() {
 
               <div className="public-track-card-header">
                 <div>
-                  <span className="public-track-badge">PUBLIC</span>
+                  <div className="public-track-card-badges">
+                    <span className="public-track-badge">PUBLIC</span>
+                    {track.officialClubTrack === true && (
+                      <span className="public-track-official-badge">OFFICIAL TRACK{track.officialClubName ? ` · ${track.officialClubName}` : ""}</span>
+                    )}
+                  </div>
                   <h2>{track.name || "Untitled Track"}</h2>
                   <p>Updated {formatDate(track.updatedAt ?? track.createdAt)}</p>
                   <p className="public-track-owner">Created by <strong>{track.ownerName || track.ownerEmail || (track.ownerId === user?.uid ? user?.displayName || user?.email : "Track owner")}</strong></p>

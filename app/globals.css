@@ -4494,3 +4494,182 @@
   width: auto !important;
   height: 100% !important;
 }
+
+/* ===== OFFICIAL TRACKS ===== */
+.designer-toolbar-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.official-track-badge,
+.public-track-official-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 13px;
+  border: 1px solid #c9a227;
+  border-radius: 9px;
+  background: #fff8dc;
+  color: #735d00;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+.public-track-official-badge {
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.public-track-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.official-track-picker {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #d8bd58;
+  border-radius: 10px;
+  background: #fffdf3;
+}
+
+.official-track-picker legend {
+  padding: 0 6px;
+  color: #5f4d00;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.official-track-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.official-track-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.official-track-club-select {
+  display: grid;
+  gap: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.official-track-club-select select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd6e0;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.official-track-club-fixed {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .designer-toolbar-badges {
+    justify-content: flex-start;
+  }
+  .official-track-badge,
+  .public-track-badge {
+    min-height: 44px;
+  }
+}
+
+/* ===== ADMIN CLUB MANAGEMENT ===== */
+.admin-club-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.admin-club-form input,
+.admin-club-cell select {
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.admin-primary-button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--red, #ef4b3f);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-primary-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.admin-club-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.admin-club-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #f7f9fa;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-club-cell {
+  min-width: 180px;
+}
+
+.admin-club-cell select {
+  width: 100%;
+}
+
+.admin-no-club {
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .admin-club-form {
+    grid-template-columns: 1fr;
+  }
+}

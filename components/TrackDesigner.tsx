@@ -18,11 +18,13 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  getDocs,
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { db } from "@/lib/firestore";
 import { formatLength } from "@/lib/formatLength";
+import { ensureUserProfile, type UserRole } from "@/lib/userProfile";
 import jsPDF from "jspdf";
 
 type Piece = {
@@ -39,6 +41,7 @@ type InventoryConnector = {
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Array<Piece | InventoryConnector> };
 type TrackVisibility = "private" | "public";
+type Club = { id: string; name: string };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
 type CanvasPoint = {
@@ -527,246 +530,6 @@ function exportTrackLayoutPdf(
 }
 
 
-type GeneratorStyle = "flowing" | "technical" | "fast" | "overtaking";
-type GeneratorSegment = { length: number; angle: number };
-type GeneratorChain = { start: CanvasPoint; segments: GeneratorSegment[]; capEnd?: boolean };
-
-const GENERATOR_STYLES: Array<{ id: GeneratorStyle; label: string; description: string }> = [
-  { id: "flowing", label: "Flowing", description: "Longer rhythm sections and progressive corners" },
-  { id: "technical", label: "Technical", description: "Linked corners, chicanes and short sections" },
-  { id: "fast", label: "Fast", description: "Long acceleration runs and fewer direction changes" },
-  { id: "overtaking", label: "Overtaking", description: "Braking zones and multiple passing opportunities" },
-];
-
-function rotateVector(length: number, angle: number) {
-  const radians = (angle * Math.PI) / 180;
-  return { x: Math.cos(radians) * length, y: Math.sin(radians) * length };
-}
-
-function traceGeneratorChain(chain: GeneratorChain): CanvasPoint[] {
-  const points = [{ ...chain.start }];
-  let current = { ...chain.start };
-  for (const segment of chain.segments) {
-    const vector = rotateVector(segment.length, segment.angle);
-    current = { x: current.x + vector.x, y: current.y + vector.y };
-    points.push(current);
-  }
-  return points;
-}
-
-function mirrorGeneratorChains(chains: GeneratorChain[], width: number): GeneratorChain[] {
-  return chains.map((chain) => ({
-    ...chain,
-    start: { x: width - chain.start.x, y: chain.start.y },
-    segments: chain.segments.map((segment) => ({
-      ...segment,
-      angle: normaliseRotation(180 - segment.angle),
-    })),
-  }));
-}
-
-/*
- * These are deliberately barrier layouts, not racing-line loops.
- * The car drives through the open space between the barrier chains.
- * A generated design therefore contains open-ended infield walls and
- * perimeter sections rather than enclosing the infield in another loop.
- */
-function getGeneratorTemplate(style: GeneratorStyle, length: number, width: number): GeneratorChain[] {
-  const scale = Math.min(length / 28, width / 16);
-  const p = (x: number, y: number) => ({ x: (x / 28) * length, y: (y / 16) * width });
-  const chain = (start: [number, number], segments: GeneratorSegment[], capEnd = false): GeneratorChain => ({
-    start: p(start[0], start[1]),
-    segments: segments.map((item) => ({ ...item, length: item.length * scale })),
-    capEnd,
-  });
-
-  // The outer barrier is open on the left. This is important: it is the edge
-  // of the usable floor, not an enclosed racing surface. The infield walls
-  // enter through that opening (or from the opposite side) and stop in the
-  // infield, leaving the racing space accessible around their ends.
-  const outer = chain([1, 2], [
-    { length: 4, angle: 0 }, { length: 4, angle: 0 }, { length: 4, angle: 0 },
-    { length: 4, angle: 0 }, { length: 4, angle: 0 }, { length: 4, angle: 0 },
-    { length: 4, angle: 90 }, { length: 4, angle: 90 }, { length: 4, angle: 90 },
-    { length: 4, angle: 180 }, { length: 4, angle: 180 }, { length: 4, angle: 180 },
-    { length: 4, angle: 180 }, { length: 4, angle: 180 }, { length: 4, angle: 180 },
-    { length: 4, angle: 270 }, { length: 4, angle: 270 },
-  ]);
-
-  if (style === "fast") {
-    return [
-      outer,
-      chain([2, 5], [
-        { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 3.5, angle: 45 },
-        { length: 2, angle: 315 }, { length: 4, angle: 0 },
-      ], true),
-      chain([24, 6], [
-        { length: 4, angle: 180 }, { length: 2, angle: 225 }, { length: 3.5, angle: 180 },
-      ], true),
-    ];
-  }
-
-  if (style === "technical") {
-    return [
-      outer,
-      chain([1, 5], [
-        { length: 2.5, angle: 0 }, { length: 1.5, angle: 45 }, { length: 1.5, angle: 135 },
-        { length: 2, angle: 0 }, { length: 1.5, angle: 315 }, { length: 1.5, angle: 45 },
-        { length: 2, angle: 0 }, { length: 1.5, angle: 135 },
-      ], true),
-      chain([10, 3], [
-        { length: 2, angle: 0 }, { length: 1.5, angle: 90 }, { length: 2, angle: 180 },
-        { length: 1.5, angle: 90 }, { length: 2.5, angle: 0 }, { length: 1.5, angle: 270 },
-        { length: 2, angle: 180 },
-      ], true),
-      chain([18, 12], [
-        { length: 2.5, angle: 180 }, { length: 1.5, angle: 225 }, { length: 1.5, angle: 315 },
-        { length: 2, angle: 180 }, { length: 1.5, angle: 90 }, { length: 2.5, angle: 180 },
-      ], true),
-    ];
-  }
-
-  if (style === "overtaking") {
-    return [
-      outer,
-      chain([1, 5], [
-        { length: 4, angle: 0 }, { length: 2, angle: 90 }, { length: 3.5, angle: 180 },
-        { length: 1.5, angle: 135 }, { length: 3, angle: 0 },
-      ], true),
-      chain([9, 3], [
-        { length: 5, angle: 0 }, { length: 2, angle: 90 }, { length: 4, angle: 180 },
-        { length: 2, angle: 270 }, { length: 3.5, angle: 0 },
-      ], true),
-      chain([20, 11], [
-        { length: 4, angle: 180 }, { length: 1.5, angle: 225 }, { length: 2.5, angle: 270 },
-        { length: 3.5, angle: 180 },
-      ], true),
-    ];
-  }
-
-  // Flowing: long, offset infield walls create a continuous rhythm without
-  // boxing the middle of the track into a separate loop.
-  return [
-    outer,
-    chain([1, 5], [
-      { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 3.5, angle: 45 },
-      { length: 2, angle: 135 }, { length: 3.5, angle: 180 },
-    ], true),
-    chain([12, 4], [
-      { length: 4, angle: 0 }, { length: 1.5, angle: 45 }, { length: 2.5, angle: 90 },
-      { length: 3.5, angle: 180 }, { length: 1.5, angle: 225 },
-    ], true),
-    chain([20, 12], [
-      { length: 4, angle: 180 }, { length: 1.5, angle: 135 }, { length: 2.5, angle: 90 },
-      { length: 3.5, angle: 0 },
-    ], true),
-  ];
-}
-
-function generateBarrierPieces(
-  style: GeneratorStyle,
-  selectedSet: TrackSet,
-  trackLength: number,
-  trackWidth: number,
-  seed: number
-): PlacedPiece[] {
-  const physical = selectedSet.pieces.filter(
-    (piece): piece is Piece => piece.type === "straight" || piece.type === "oval"
-  );
-  const straights = physical.filter((piece) => piece.type === "straight");
-  const ovals = physical.filter((piece) => piece.type === "oval");
-  if (straights.length === 0) return [];
-
-  const lengthCounts = new Map<number, number>();
-  for (const piece of straights) {
-    const q = piece.quantity === undefined ? 1 : Number(piece.quantity);
-    if (q === 0) lengthCounts.set(Number(piece.length), Number.POSITIVE_INFINITY);
-    else if (Number.isFinite(q) && q > 0) lengthCounts.set(Number(piece.length), (lengthCounts.get(Number(piece.length)) ?? 0) + Math.floor(q));
-  }
-  const availableLengths = [...lengthCounts.keys()].sort((a, b) => b - a);
-  if (!availableLengths.length) return [];
-
-  // A small deterministic variation means repeated generation produces different
-  // layouts while the style still controls the character of the circuit.
-  const variant = Math.abs(seed) % 3;
-  let chains = getGeneratorTemplate(style, trackLength, trackWidth);
-  if (variant === 1) {
-    chains = chains.map((item, index) => index === 0 ? item : {
-      ...item,
-      start: {
-        x: Math.max(0.5, Math.min(trackLength - 0.5, item.start.x + (index % 2 ? 0.45 : -0.35))),
-        y: Math.max(0.5, Math.min(trackWidth - 0.5, item.start.y + (index % 2 ? 0.3 : -0.25))),
-      },
-    });
-  }
-  if (variant === 2) {
-    chains = chains.map((item, index) => index === 0 ? item : {
-      ...item,
-      start: { x: item.start.x, y: trackWidth - item.start.y },
-      segments: item.segments.map((segment) => ({ ...segment, angle: normaliseRotation(-segment.angle) })),
-    });
-  }
-
-  const result: PlacedPiece[] = [];
-  const useCount = new Map<number, number>();
-  const canUse = (len: number) => (lengthCounts.get(len) ?? 0) === Number.POSITIVE_INFINITY || (useCount.get(len) ?? 0) < (lengthCounts.get(len) ?? 0);
-  const consume = (len: number) => useCount.set(len, (useCount.get(len) ?? 0) + 1);
-
-  const addSegment = (start: CanvasPoint, end: CanvasPoint, preferredLength: number) => {
-    const angle = normaliseRotation((Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI);
-    const actual = Math.hypot(end.x - start.x, end.y - start.y);
-    let chosen = availableLengths.find((candidate) => canUse(candidate) && Math.abs(candidate - actual) < 0.35);
-    if (chosen === undefined) chosen = availableLengths.find((candidate) => canUse(candidate) && Math.abs(candidate - preferredLength) < 0.6);
-    if (chosen === undefined) chosen = availableLengths.find((candidate) => canUse(candidate));
-    if (chosen === undefined) return false;
-
-    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-    const half = chosen / 2;
-    const vec = rotateVector(half, angle);
-    const clampedMid = {
-      x: Math.max(chosen / 2 + 0.05, Math.min(trackLength - chosen / 2 - 0.05, mid.x)),
-      y: Math.max(chosen / 2 + 0.05, Math.min(trackWidth - chosen / 2 - 0.05, mid.y)),
-    };
-    const source = straights.find((piece) => Number(piece.length) === chosen) ?? straights[0];
-    result.push({ ...source, instanceId: `generated-${seed}-${result.length}`, x: (clampedMid.x / trackLength) * 100, y: (clampedMid.y / trackWidth) * 100, rotation: angle });
-    consume(chosen);
-    return true;
-  };
-
-  for (const chain of chains) {
-    const points = traceGeneratorChain(chain);
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const start = points[i];
-      const end = points[i + 1];
-      if (start.x < 0 || start.x > trackLength || start.y < 0 || start.y > trackWidth || end.x < 0 || end.x > trackLength || end.y < 0 || end.y > trackWidth) continue;
-      addSegment(start, end, chain.segments[i]?.length ?? 2);
-    }
-  }
-
-  // Cap a few open-ended infield walls with oval pieces when the inventory has them.
-  // This matches the physical layouts in which a barrier terminates with a rounded end.
-  const ovalSource = ovals.find((piece) => {
-    const q = piece.quantity === undefined ? 1 : Number(piece.quantity);
-    return q === 0 || q > 0;
-  });
-  if (ovalSource) {
-    const q = ovalSource.quantity === undefined ? 1 : Number(ovalSource.quantity);
-    const capCount = q === 0 ? 3 : Math.min(3, Math.floor(q));
-    let added = 0;
-    for (const chain of chains.slice(1)) {
-      if (added >= capCount || !chain.capEnd) continue;
-      const points = traceGeneratorChain(chain);
-      const end = points[points.length - 1];
-      const previous = points[points.length - 2];
-      const angle = normaliseRotation((Math.atan2(end.y - previous.y, end.x - previous.x) * 180) / Math.PI);
-      result.push({ ...ovalSource, instanceId: `generated-oval-${seed}-${added}`, x: (end.x / trackLength) * 100, y: (end.y / trackWidth) * 100, rotation: angle });
-      added += 1;
-    }
-  }
-
-  return result;
-}
-
 export default function TrackDesigner() {
   
   const [user, setUser] = useState<User | null>(null);
@@ -807,14 +570,17 @@ const [measurementSnapPoint, setMeasurementSnapPoint] =
 const [undoStack, setUndoStack] = useState<HistoryState[]>([]);
 const [redoStack, setRedoStack] = useState<HistoryState[]>([]);
 const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
-const [generatorOpen, setGeneratorOpen] = useState(false);
-const [generatorStyle, setGeneratorStyle] = useState<GeneratorStyle>("flowing");
-const [generatorMessage, setGeneratorMessage] = useState("");
-const generatorSeedRef = useRef(0);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
   const [trackVisibility, setTrackVisibility] = useState<TrackVisibility>("private");
+  const [userRole, setUserRole] = useState<UserRole>("user");
+  const [userClubId, setUserClubId] = useState<string | null>(null);
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [officialClubTrack, setOfficialClubTrack] = useState(false);
+  const [officialClubId, setOfficialClubId] = useState<string | null>(null);
+  const [officialClubName, setOfficialClubName] = useState("");
+  const [officialUpdating, setOfficialUpdating] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [copying, setCopying] = useState(false);
   
@@ -831,8 +597,34 @@ const generatorSeedRef = useRef(0);
   useEffect(() => {
     let unsubscribeSets: (() => void) | undefined;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+
+      if (currentUser) {
+        try {
+          const profile = await ensureUserProfile(currentUser);
+          setUserRole(profile.role);
+          setUserClubId(profile.clubId ?? null);
+          if (profile.role === "admin") {
+            const clubSnapshot = await getDocs(collection(db, "clubs"));
+            setClubs(clubSnapshot.docs.map((clubDoc) => ({ id: clubDoc.id, name: String(clubDoc.data().name ?? "") })).filter((club) => club.name).sort((a, b) => a.name.localeCompare(b.name)));
+          } else if (profile.role === "clubRep" && profile.clubId) {
+            const clubSnapshot = await getDoc(doc(db, "clubs", profile.clubId));
+            setClubs(clubSnapshot.exists() ? [{ id: clubSnapshot.id, name: String(clubSnapshot.data().name ?? "") }] : []);
+          } else {
+            setClubs([]);
+          }
+        } catch (profileError) {
+          console.error("Unable to load user profile:", profileError);
+          setUserRole("user");
+          setUserClubId(null);
+          setClubs([]);
+        }
+      } else {
+        setUserRole("user");
+        setUserClubId(null);
+        setClubs([]);
+      }
 
       if (unsubscribeSets) unsubscribeSets();
 
@@ -930,6 +722,9 @@ useEffect(() => {
     setTrackLoadError("");
     setReadOnly(false);
     setTrackVisibility("private");
+    setOfficialClubTrack(false);
+    setOfficialClubId(null);
+    setOfficialClubName("");
     setSavedTrackSetId("");
     setTrackSetFallbackNotice("");
     return;
@@ -968,6 +763,9 @@ useEffect(() => {
 
       setReadOnly(!isOwner);
       setTrackVisibility(visibility);
+      setOfficialClubTrack(data.officialClubTrack === true);
+      setOfficialClubId(typeof data.officialClubId === "string" ? data.officialClubId : null);
+      setOfficialClubName(String(data.officialClubName ?? ""));
       setTrackId(trackSnapshot.id);
       setDesignName(data.name ?? "");
       setTrackLength(Number(data.trackLength) || 12);
@@ -1031,40 +829,7 @@ useEffect(() => {
     () => trackSets.find((set) => set.id === selectedSetId),
     [trackSets, selectedSetId]
   );
-
-  function generateTrack() {
-    if (readOnly || !selectedSet) {
-      setGeneratorMessage("Select a Track Set before generating a track.");
-      return;
-    }
-
-    generatorSeedRef.current += 1;
-    const generated = generateBarrierPieces(
-      generatorStyle,
-      selectedSet,
-      safeLength,
-      safeWidth,
-      generatorSeedRef.current
-    );
-
-    if (generated.length < 8) {
-      setGeneratorMessage("There are not enough straight pieces in this Track Set to generate a layout.");
-      return;
-    }
-
-    recordHistory();
-    setPlacedPieces(generated);
-    setSelectedPieceId(null);
-    setSelectedPieceIds(new Set());
-    setMeasurements([]);
-    setDirectionArrow(null);
-    setSaveMessage("");
-    setGeneratorMessage(
-      `${GENERATOR_STYLES.find((item) => item.id === generatorStyle)?.label ?? "Track"} layout generated from your available pieces. The open infield is intentional: the car travels through the space between the barrier pieces.`
-    );
-  }
-
-  const inventoryIssues = useMemo(() => {
+const inventoryIssues = useMemo(() => {
     if (!selectedSet) return [];
 
     const keyForPiece = (piece: { type: string; length: number }) => {
@@ -3202,6 +2967,48 @@ async function copyPublicTrack() {
   }
 }
 
+async function setTrackOfficialStatus(nextValue: boolean) {
+  if (!user || !trackId || officialUpdating) return;
+
+  const selectedClubId = userRole === "clubRep" ? userClubId : officialClubId;
+  if (nextValue && !selectedClubId) {
+    setSaveMessage(userRole === "clubRep" ? "Your Club Rep account is not assigned to a club." : "Select a club before marking this track official.");
+    return;
+  }
+  if (nextValue && userRole === "clubRep" && selectedClubId !== userClubId) {
+    setSaveMessage("A Club Rep can only publish official tracks for their assigned club.");
+    return;
+  }
+
+  const selectedClubName = selectedClubId
+    ? clubs.find((club) => club.id === selectedClubId)?.name || officialClubName
+    : "";
+
+  setOfficialUpdating(true);
+  setSaveMessage("");
+  try {
+    await updateDoc(doc(db, "trackDesigns", trackId), {
+      officialClubTrack: nextValue,
+      officialClubId: nextValue ? selectedClubId : null,
+      officialClubName: nextValue ? selectedClubName || null : null,
+      officialClubTrackBy: nextValue ? user.uid : null,
+      officialClubTrackAt: nextValue ? serverTimestamp() : null,
+      visibility: nextValue ? "public" : trackVisibility,
+      updatedAt: serverTimestamp(),
+    });
+    setOfficialClubTrack(nextValue);
+    setOfficialClubId(nextValue ? selectedClubId : null);
+    setOfficialClubName(nextValue ? selectedClubName : "");
+    if (nextValue) setTrackVisibility("public");
+    setSaveMessage(nextValue ? `Track marked official for ${selectedClubName || "the selected club"}.` : "Official track status removed.");
+  } catch (error) {
+    console.error(error);
+    setSaveMessage("Unable to change official track status. Please try again.");
+  } finally {
+    setOfficialUpdating(false);
+  }
+}
+
 async function saveTrackDesign() {
   if (!user) {
     setSaveMessage("Please log in before saving a track design.");
@@ -3227,6 +3034,22 @@ async function saveTrackDesign() {
     return;
   }
 
+  const selectedOfficialClubId = officialClubTrack
+    ? (officialClubId ?? (userRole === "clubRep" ? userClubId : null))
+    : null;
+  if (officialClubTrack && !selectedOfficialClubId) {
+    setSaveMessage(
+      userRole === "clubRep"
+        ? "Your Club Rep account must be assigned to a club before it can publish an official track."
+        : "Select a club for this official track."
+    );
+    return;
+  }
+
+  const selectedOfficialClubName = selectedOfficialClubId
+    ? clubs.find((club) => club.id === selectedOfficialClubId)?.name || officialClubName
+    : "";
+
   setSaving(true);
   setSaveMessage("");
 
@@ -3242,7 +3065,16 @@ async function saveTrackDesign() {
       trackSetId: selectedSetId,
       placedPieces,
       directionArrow,
-      visibility: trackVisibility,
+      visibility: officialClubTrack ? "public" : trackVisibility,
+      ...(trackId
+        ? {}
+        : {
+            officialClubTrack,
+            officialClubId: selectedOfficialClubId,
+            officialClubName: selectedOfficialClubName || null,
+            officialClubTrackBy: officialClubTrack ? user.uid : null,
+            officialClubTrackAt: officialClubTrack ? serverTimestamp() : null,
+          }),
       updatedAt: serverTimestamp(),
     };
 
@@ -3494,8 +3326,9 @@ setSnapIndicator(null);
   <div className="designer-toolbar-actions">
     {readOnly ? (
       <>
-        <div className="public-track-badge" role="status">
-          Public track · View only
+        <div className="designer-toolbar-badges">
+          {officialClubTrack && <div className="official-track-badge" role="status">OFFICIAL TRACK{officialClubName ? ` · ${officialClubName}` : ""}</div>}
+          <div className="public-track-badge" role="status">Public track · View only</div>
         </div>
 
         <button
@@ -3588,24 +3421,6 @@ setSnapIndicator(null);
       </span>
       Export PDF
     </button>
-
-    {!readOnly && (
-      <button
-        type="button"
-        className="save-design-button"
-        onClick={() => setGeneratorOpen((open) => !open)}
-        style={{
-          height: "50px",
-          boxSizing: "border-box",
-          background: generatorOpen ? "#111827" : "#2563eb",
-          borderColor: generatorOpen ? "#111827" : "#1d4ed8",
-        }}
-        title="Generate an RC track using the selected Track Set"
-      >
-        ✨ Generate Track
-      </button>
-    )}
-
     <button
       className="designer-settings-toggle"
       onClick={() => setSettingsOpen((open) => !open)}
@@ -3669,6 +3484,31 @@ setSnapIndicator(null);
                 ))}
               </div>
             </fieldset>
+            {((userRole === "clubRep" && !!userClubId) || userRole === "admin") && (
+              <fieldset className="official-track-picker">
+                <legend>Club publishing</legend>
+                {userRole === "admin" ? (
+                  <label className="official-track-club-select">
+                    Club
+                    <select value={officialClubId ?? ""} onChange={(event) => setOfficialClubId(event.target.value || null)} disabled={officialClubTrack || officialUpdating}>
+                      <option value="">Select a club…</option>
+                      {clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="official-track-club-fixed">Club: <strong>{clubs.find((club) => club.id === userClubId)?.name || officialClubName || "Assigned club"}</strong></p>
+                )}
+                <label className="official-track-option">
+                  <input type="checkbox" checked={officialClubTrack} disabled={officialUpdating || (userRole === "admin" && !officialClubId)} onChange={(event) => {
+                    const checked = event.target.checked;
+                    if (trackId) void setTrackOfficialStatus(checked);
+                    else { setOfficialClubTrack(checked); if (checked) setTrackVisibility("public"); }
+                  }} />
+                  <span>Official track for this club</span>
+                </label>
+                <span className="visibility-help">Making a track official automatically makes it public. Club Reps can only publish for their assigned club.</span>
+              </fieldset>
+            )}
             {!readOnly && (
               <fieldset className="visibility-picker">
                 <legend>Who can view this track?</legend>
@@ -3676,7 +3516,8 @@ setSnapIndicator(null);
                   <button
                     type="button"
                     className={trackVisibility === "private" ? "active" : ""}
-                    onClick={() => setTrackVisibility("private")}
+                    onClick={() => { if (!officialClubTrack) setTrackVisibility("private"); }}
+                    disabled={officialClubTrack}
                   >
                     Private
                   </button>
@@ -3697,78 +3538,6 @@ setSnapIndicator(null);
         </section>
       )}
 
-      {generatorOpen && !readOnly && (
-        <section
-          style={{
-            margin: "14px 0 18px",
-            padding: "18px",
-            border: "1px solid #dbe3ee",
-            borderRadius: "14px",
-            background: "#f8fafc",
-            boxShadow: "0 5px 18px rgba(15, 23, 42, 0.06)",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "20px", alignItems: "flex-start" }}>
-            <div>
-              <p className="eyebrow">P3 · TRACK GENERATOR</p>
-              <h2 style={{ margin: "2px 0 5px" }}>Generate a drivable RC circuit</h2>
-              <p style={{ margin: 0, color: "#64748b", maxWidth: "760px", lineHeight: 1.5 }}>
-                The generator creates the <strong>space the car drives through</strong>, then lays the available track pieces around that route as open barriers. It does not treat the pieces as the racing surface.
-              </p>
-            </div>
-            <button type="button" onClick={() => setGeneratorOpen(false)} aria-label="Close track generator" style={{ border: 0, background: "transparent", fontSize: "24px", color: "#64748b", cursor: "pointer" }}>×</button>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "10px", marginTop: "16px" }}>
-            {GENERATOR_STYLES.map((style) => (
-              <button
-                key={style.id}
-                type="button"
-                onClick={() => { setGeneratorStyle(style.id); setGeneratorMessage(""); }}
-                style={{
-                  textAlign: "left",
-                  padding: "13px",
-                  borderRadius: "11px",
-                  border: generatorStyle === style.id ? "2px solid #2563eb" : "1px solid #dbe3ee",
-                  background: generatorStyle === style.id ? "#eff6ff" : "#ffffff",
-                  cursor: "pointer",
-                }}
-              >
-                <strong style={{ display: "block", color: "#0f172a" }}>{style.label}</strong>
-                <span style={{ display: "block", marginTop: "4px", fontSize: "12px", lineHeight: 1.35, color: "#64748b" }}>{style.description}</span>
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px", marginTop: "15px" }}>
-            <div style={{ fontSize: "13px", color: "#475569" }}>
-              <strong>{selectedSet?.name ?? "No Track Set selected"}</strong> · {safeLength}m × {safeWidth}m · actual straight/oval inventory will be used.
-            </div>
-            <button
-              type="button"
-              onClick={generateTrack}
-              disabled={!selectedSet}
-              style={{
-                border: "1px solid #1d4ed8",
-                borderRadius: "10px",
-                background: selectedSet ? "#2563eb" : "#cbd5e1",
-                color: "#fff",
-                padding: "11px 18px",
-                fontWeight: 700,
-                cursor: selectedSet ? "pointer" : "not-allowed",
-              }}
-            >
-              ✨ Generate {GENERATOR_STYLES.find((item) => item.id === generatorStyle)?.label} Track
-            </button>
-          </div>
-
-          {generatorMessage && (
-            <p style={{ margin: "13px 0 0", padding: "10px 12px", borderRadius: "9px", background: "#eef2ff", color: "#334155", fontSize: "13px" }}>
-              {generatorMessage}
-            </p>
-          )}
-        </section>
-      )}
 
       {trackLoading && (
         <p className="designer-note">

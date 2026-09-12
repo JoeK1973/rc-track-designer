@@ -32,6 +32,8 @@ type TrackDesign = {
   name: string;
   ownerId: string;
   visibility?: "private" | "public";
+  officialClubTrack?: boolean;
+  officialClubName?: string | null;
   trackLength: number;
   trackWidth: number;
   rostrum: string;
@@ -926,6 +928,9 @@ export default function AccountPage() {
 
                 <div className="saved-track-card-header">
                   <div>
+                    {track.officialClubTrack === true && (
+                      <span className="public-track-official-badge">OFFICIAL TRACK{track.officialClubName ? ` · ${track.officialClubName}` : ""}</span>
+                    )}
                     <h2>{track.name}</h2>
                     <p>
                       Saved{" "}

@@ -8,6 +8,7 @@ export type UserProfile = {
   email: string;
   displayName: string;
   role: UserRole;
+  clubId?: string | null;
   createdAt?: unknown;
 };
 
