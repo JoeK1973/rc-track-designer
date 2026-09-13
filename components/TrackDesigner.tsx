@@ -707,6 +707,19 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const marqueeSelectionRef = useRef<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+    additive: boolean;
+  } | null>(null);
+  const [marqueeSelection, setMarqueeSelection] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
 
   useEffect(() => {
     selectedPieceIdsRef.current = new Set(selectedPieceIds);
@@ -2798,6 +2811,33 @@ function clearSelection() {
   setSelectedMeasurementIndex(null);
 }
 
+  function startMarqueeSelection(event: React.PointerEvent<HTMLDivElement>) {
+    if (readOnly || measureMode || draggingPiece || movingId || event.target !== event.currentTarget) return;
+
+    const point = pointToCanvas(event.clientX, event.clientY);
+    if (!point) return;
+
+    const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+    const selection = {
+      startX: event.clientX,
+      startY: event.clientY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+      additive,
+    };
+
+    marqueeSelectionRef.current = selection;
+    setMarqueeSelection(selection);
+    setSelectedMeasurementIndex(null);
+    if (!additive) {
+      setSelectedPieceId(null);
+      setSelectedPieceIds(new Set());
+    }
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+
   function startMoving(event: React.PointerEvent, instanceId: string) {
     if (readOnly) return;
     event.stopPropagation();
@@ -3414,6 +3454,18 @@ async function saveTrackDesign() {
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
+
+      const marquee = marqueeSelectionRef.current;
+      if (marquee && canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const nextMarquee = {
+          ...marquee,
+          currentX: Math.max(rect.left, Math.min(rect.right, event.clientX)),
+          currentY: Math.max(rect.top, Math.min(rect.bottom, event.clientY)),
+        };
+        marqueeSelectionRef.current = nextMarquee;
+        setMarqueeSelection(nextMarquee);
+      }
       
 if (measureMode && measurementStart) {
   const target = event.target as HTMLElement;
@@ -3533,6 +3585,50 @@ if (movingId) {
 
     function handlePointerUp(event: PointerEvent) {
       const point = pointToCanvas(event.clientX, event.clientY);
+      const marquee = marqueeSelectionRef.current;
+
+      if (marquee) {
+        const dragDistance = Math.hypot(
+          event.clientX - marquee.startX,
+          event.clientY - marquee.startY
+        );
+
+        if (dragDistance >= 4 && canvasRef.current) {
+          const left = Math.min(marquee.startX, event.clientX);
+          const right = Math.max(marquee.startX, event.clientX);
+          const top = Math.min(marquee.startY, event.clientY);
+          const bottom = Math.max(marquee.startY, event.clientY);
+          const canvasRect = canvasRef.current.getBoundingClientRect();
+          const selectedIds = new Set<string>(marquee.additive ? selectedPieceIdsRef.current : []);
+
+          canvasRef.current
+            .querySelectorAll<HTMLElement>('[data-instance-id]')
+            .forEach((element) => {
+              const rect = element.getBoundingClientRect();
+              const intersects =
+                rect.right >= left &&
+                rect.left <= right &&
+                rect.bottom >= top &&
+                rect.top <= bottom;
+
+              if (intersects) {
+                const instanceId = element.getAttribute('data-instance-id');
+                if (instanceId) selectedIds.add(instanceId);
+              }
+            });
+
+          setSelectedPieceIds(selectedIds);
+          setSelectedPieceId(
+            selectedIds.size > 0 ? Array.from(selectedIds)[selectedIds.size - 1] : null
+          );
+          setSelectedMeasurementIndex(null);
+        } else if (!marquee.additive) {
+          clearSelection();
+        }
+
+        marqueeSelectionRef.current = null;
+        setMarqueeSelection(null);
+      }
 
 if (draggingPiece && point) {
   const instanceId =
@@ -4208,6 +4304,11 @@ inventoryIssues.length === 0 ? (
 
               
               onPointerDown={(event) => {
+  if (!measureMode && event.target === event.currentTarget) {
+    startMarqueeSelection(event);
+    return;
+  }
+
   if (measureMode) {
     const measurementPoint = getMeasurementPoint(
       event.clientX,
@@ -4245,7 +4346,7 @@ inventoryIssues.length === 0 ? (
     return;
   }
 
-  if (event.target === event.currentTarget) {
+  if (event.target === event.currentTarget && !marqueeSelectionRef.current) {
     clearSelection();
   }
 }}
@@ -4259,6 +4360,29 @@ inventoryIssues.length === 0 ? (
               <div className="rostrum-label">ROSTRUM</div>
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
+
+{marqueeSelection && (() => {
+  const rect = canvasRef.current?.getBoundingClientRect();
+  if (!rect) return null;
+
+  const left = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
+  const top = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
+  const right = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
+  const bottom = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
+
+  return (
+    <div
+      className="selection-marquee"
+      style={{
+        left: `${left}%`,
+        top: `${top}%`,
+        width: `${Math.max(0, right - left)}%`,
+        height: `${Math.max(0, bottom - top)}%`,
+      }}
+      aria-hidden="true"
+    />
+  );
+})()}
 
 {directionArrow && (
   <div
