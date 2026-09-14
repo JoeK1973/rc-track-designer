@@ -38,7 +38,7 @@ type Piece = {
 };
 type InventoryConnector = {
   id: string;
-  type: "forty-five" | "t-piece" | "straight-join";
+  type: "forty-five" | "ninety-degree-join" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
@@ -710,6 +710,19 @@ const [validationEnabled, setValidationEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const marqueeSelectionRef = useRef<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+    additive: boolean;
+  } | null>(null);
+  const [marqueeSelection, setMarqueeSelection] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
 
   useEffect(() => {
     selectedPieceIdsRef.current = new Set(selectedPieceIds);
@@ -1118,7 +1131,7 @@ const inventoryIssues = useMemo(() => {
     if (!validationEnabled || !selectedSet) return [];
 
     const keyForPiece = (piece: { type: string; length: number }) => {
-      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
+      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "ninety-degree-join" || piece.type === "t-piece" || piece.type === "straight-join") {
         return piece.type;
       }
 
@@ -1172,9 +1185,10 @@ const inventoryIssues = useMemo(() => {
     }
 
     const connectorRequirements = calculateConnectorRequirements(placedPieces, safeLength, safeWidth);
-    const connectorUsage: Array<["t-piece" | "forty-five" | "straight-join", number, string]> = [
+    const connectorUsage: Array<["t-piece" | "forty-five" | "ninety-degree-join" | "straight-join", number, string]> = [
       ["t-piece", connectorRequirements.tPiece, "T-Piece"],
       ["forty-five", connectorRequirements.fortyFive, "45° Join"],
+      ["ninety-degree-join", connectorRequirements.ninetyDegreeJoin, "90° Join"],
       ["straight-join", connectorRequirements.straightJoin, "Straight Join"],
     ];
 
@@ -1293,6 +1307,7 @@ type ConnectorRequirements = {
   tPiece: number;
   fortyFive: number;
   straightJoin: number;
+  ninetyDegreeJoin: number;
 };
 
 
@@ -1418,6 +1433,7 @@ function calculateConnectorRequirements(
     tPiece: 0,
     fortyFive: 0,
     straightJoin: 0,
+    ninetyDegreeJoin: 0,
   };
 
   const connectionNodes = findConnectionNodes(pieces);
@@ -1453,6 +1469,13 @@ function calculateConnectorRequirements(
       Math.abs(angle - 135) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
     ) {
       requirements.fortyFive += 1;
+      continue;
+    }
+
+    if (
+      Math.abs(angle - 90) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
+    ) {
+      requirements.ninetyDegreeJoin += 1;
     }
   }
 
@@ -1492,7 +1515,8 @@ const PRINT_COLOUR_PALETTE = [
 function calculatePickingList(
   pieces: PlacedPiece[],
   trackLengthMetres: number,
-  trackWidthMetres: number
+  trackWidthMetres: number,
+  availableConnectorTypes: Set<InventoryConnector["type"]> = new Set()
 ): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
@@ -1589,6 +1613,18 @@ function calculatePickingList(
       key: "forty-five",
       label: "45°",
       quantity: connectorRequirements.fortyFive,
+      section: "Connectors",
+    });
+  }
+
+  if (
+    connectorRequirements.ninetyDegreeJoin > 0 &&
+    availableConnectorTypes.has("ninety-degree-join")
+  ) {
+    rows.push({
+      key: "ninety-degree-join",
+      label: "90° Join",
+      quantity: connectorRequirements.ninetyDegreeJoin,
       section: "Connectors",
     });
   }
@@ -2685,9 +2721,31 @@ const boundaryViolationIds = useMemo(
   [disconnectedEndpoints]
 );
 
+const availableConnectorTypes = useMemo(
+  () =>
+    new Set(
+      (selectedSet?.pieces ?? [])
+        .filter(
+          (piece): piece is InventoryConnector =>
+            piece.type === "forty-five" ||
+            piece.type === "ninety-degree-join" ||
+            piece.type === "t-piece" ||
+            piece.type === "straight-join"
+        )
+        .map((piece) => piece.type)
+    ),
+  [selectedSet]
+);
+
 const pickingList = useMemo(
-  () => calculatePickingList(placedPieces, safeLength, safeWidth),
-  [placedPieces, safeLength, safeWidth]
+  () =>
+    calculatePickingList(
+      placedPieces,
+      safeLength,
+      safeWidth,
+      availableConnectorTypes
+    ),
+  [placedPieces, safeLength, safeWidth, availableConnectorTypes]
 );
 
 
@@ -2800,6 +2858,33 @@ function clearSelection() {
   setSelectedPieceIds(new Set());
   setSelectedMeasurementIndex(null);
 }
+
+  function startMarqueeSelection(event: React.PointerEvent<HTMLDivElement>) {
+    if (readOnly || measureMode || draggingPiece || movingId || event.target !== event.currentTarget) return;
+
+    const point = pointToCanvas(event.clientX, event.clientY);
+    if (!point) return;
+
+    const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+    const selection = {
+      startX: event.clientX,
+      startY: event.clientY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+      additive,
+    };
+
+    marqueeSelectionRef.current = selection;
+    setMarqueeSelection(selection);
+    setSelectedMeasurementIndex(null);
+    if (!additive) {
+      setSelectedPieceId(null);
+      setSelectedPieceIds(new Set());
+    }
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
     if (readOnly) return;
@@ -3450,6 +3535,18 @@ async function saveTrackDesign() {
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
+
+      const marquee = marqueeSelectionRef.current;
+      if (marquee && canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const nextMarquee = {
+          ...marquee,
+          currentX: Math.max(rect.left, Math.min(rect.right, event.clientX)),
+          currentY: Math.max(rect.top, Math.min(rect.bottom, event.clientY)),
+        };
+        marqueeSelectionRef.current = nextMarquee;
+        setMarqueeSelection(nextMarquee);
+      }
       
 if (measureMode && measurementStart) {
   const target = event.target as HTMLElement;
@@ -3569,6 +3666,50 @@ if (movingId) {
 
     function handlePointerUp(event: PointerEvent) {
       const point = pointToCanvas(event.clientX, event.clientY);
+
+      const marquee = marqueeSelectionRef.current;
+
+      if (marquee) {
+        const dragDistance = Math.hypot(
+          event.clientX - marquee.startX,
+          event.clientY - marquee.startY
+        );
+
+        if (dragDistance >= 4 && canvasRef.current) {
+          const left = Math.min(marquee.startX, event.clientX);
+          const right = Math.max(marquee.startX, event.clientX);
+          const top = Math.min(marquee.startY, event.clientY);
+          const bottom = Math.max(marquee.startY, event.clientY);
+          const selectedIds = new Set<string>(marquee.additive ? selectedPieceIdsRef.current : []);
+
+          canvasRef.current
+            .querySelectorAll<HTMLElement>('[data-instance-id]')
+            .forEach((element) => {
+              const rect = element.getBoundingClientRect();
+              const intersects =
+                rect.right >= left &&
+                rect.left <= right &&
+                rect.bottom >= top &&
+                rect.top <= bottom;
+
+              if (intersects) {
+                const instanceId = element.getAttribute('data-instance-id');
+                if (instanceId) selectedIds.add(instanceId);
+              }
+            });
+
+          setSelectedPieceIds(selectedIds);
+          setSelectedPieceId(
+            selectedIds.size > 0 ? Array.from(selectedIds)[selectedIds.size - 1] : null
+          );
+          setSelectedMeasurementIndex(null);
+        } else if (!marquee.additive) {
+          clearSelection();
+        }
+
+        marqueeSelectionRef.current = null;
+        setMarqueeSelection(null);
+      }
 
 if (draggingPiece && point) {
   const instanceId =
@@ -4318,9 +4459,11 @@ inventoryIssues.length === 0 ? (
   }
 
   if (event.target === event.currentTarget) {
-    clearSelection();
+    startMarqueeSelection(event);
   }
 }}
+
+
               className={`track-canvas rostrum-${rostrum} ${draggingPiece ? "is-droppable" : ""}`}
               style={{
                 "--track-columns": safeLength,
@@ -4328,6 +4471,29 @@ inventoryIssues.length === 0 ? (
                 aspectRatio: `${safeLength} / ${safeWidth}`,
               } as CSSProperties}
             >
+
+{marqueeSelection && (() => {
+  const rect = canvasRef.current?.getBoundingClientRect();
+  if (!rect) return null;
+
+  const left = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
+  const top = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
+  const right = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
+  const bottom = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
+
+  return (
+    <div
+      className="selection-marquee"
+      style={{
+        left: `${left}%`,
+        top: `${top}%`,
+        width: `${Math.max(0, right - left)}%`,
+        height: `${Math.max(0, bottom - top)}%`,
+      }}
+      aria-hidden="true"
+    />
+  );
+})()}
               <div className="rostrum-label">ROSTRUM</div>
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
