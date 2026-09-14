@@ -3646,6 +3646,7 @@
 .cad-tool-group-transform .cad-tool-group-buttons {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .cad-tool-group-transform .length-buttons {
@@ -3654,6 +3655,7 @@
 
 .cad-tool-group-transform .rotation-buttons {
   grid-column: span 2;
+  min-width: 0;
 }
 
 .cad-tool-group-transform .duplicate-piece-button {
@@ -3674,6 +3676,9 @@
 .cad-tool-group-transform .rotation-buttons button,
 .cad-tool-group-transform .duplicate-piece-button {
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .length-adjust-button {
@@ -4275,7 +4280,16 @@
 }
 
 .cad-tool-group-transform .rotation-buttons button {
-  font-size: 20px;
+  font-size: 18px;
+  padding: 0 5px;
+  gap: 2px;
+}
+
+.cad-tool-group-transform .rotation-buttons button span {
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  margin-left: 1px;
 }
 
 .cad-tool-group-direction .direction-arrow-button {
@@ -4285,6 +4299,10 @@
 
 .cad-tool-group-measure .measure-button {
   min-height: 52px;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 @media (max-width: 1050px) {
