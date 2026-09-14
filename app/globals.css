@@ -4934,3 +4934,13 @@
 .designer-comment-edit textarea { width:100%; box-sizing:border-box; resize:vertical; padding:10px 11px; border:1px solid var(--border, #d9dee5); border-radius:8px; font:inherit; line-height:1.45; }
 .designer-comment-edit textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(229,75,56,.12); outline:none; }
 .designer-comment-edit-actions { justify-content:flex-end; }
+
+
+.selection-marquee{
+  position:absolute;
+  z-index:30;
+  border:1px solid rgba(228,80,59,.9);
+  background:rgba(228,80,59,.10);
+  pointer-events:none;
+  box-sizing:border-box;
+}
