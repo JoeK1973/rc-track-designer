@@ -3550,7 +3550,7 @@
 }
 
 .cad-tool-group-lock {
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 2;
 }
 
@@ -3699,6 +3699,19 @@
 .cad-tool-group-measure .cad-tool-group-buttons button,
 .cad-tool-group-lock .cad-tool-group-buttons button {
   width: 100%;
+}
+
+.cad-tool-group-measure .cad-tool-group-buttons {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  gap: 6px;
+}
+
+.cad-tool-group-measure .measure-delete-button {
+  padding: 0 5px;
+  font-size: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .cad-tool-group .delete-piece-button {
@@ -4154,7 +4167,7 @@
   }
 
   .cad-tool-group-lock {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 2;
   }
 
