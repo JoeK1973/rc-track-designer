@@ -25,7 +25,7 @@ import type { UserRole } from "@/lib/userProfile";
 
 type TrackPiece = {
   id: string;
-  type: "straight" | "oval" | "yellow-marker" | "red-marker" | "forty-five" | "ninety-degree-join" | "t-piece" | "straight-join";
+  type: "straight" | "oval" | "yellow-marker" | "red-marker" | "forty-five" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
@@ -46,7 +46,7 @@ type TrackSet = {
 };
 
 function inventoryPieceKey(piece: Pick<TrackPiece, "type" | "length">) {
-  if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "ninety-degree-join" || piece.type === "t-piece" || piece.type === "straight-join") {
+  if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
     return piece.type;
   }
 
@@ -108,7 +108,6 @@ function sortInventoryPieces(a: TrackPiece, b: TrackPiece) {
     "forty-five": 4,
     "t-piece": 5,
     "straight-join": 6,
-    "ninety-degree-join": 7,
   };
 
   const typeDifference = typeOrder[a.type] - typeOrder[b.type];
@@ -212,7 +211,7 @@ export default function TrackSetManager({ mode = "list", trackSetId }: TrackSetM
 
   function addPiece() {
     const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
-    const isConnectorType = pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join";
+    const isConnectorType = pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join";
     const value = normaliseLength(length);
     const parsedQuantity = Number(quantity);
 
@@ -486,7 +485,6 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
     if (type === "yellow-marker") return "Yellow marker";
     if (type === "red-marker") return "Red marker";
     if (type === "forty-five") return "45° Join";
-    if (type === "ninety-degree-join") return "90° Join";
     if (type === "t-piece") return "T-Piece";
     return "Straight Join";
   };
@@ -495,7 +493,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
     type === "yellow-marker" || type === "red-marker";
 
   const isConnector = (type: TrackPiece["type"]) =>
-    type === "forty-five" || type === "ninety-degree-join" || type === "t-piece" || type === "straight-join";
+    type === "forty-five" || type === "t-piece" || type === "straight-join";
 
   const pieceSymbol = (piece: TrackPiece) => {
     if (piece.type === "straight") return <span className="inventory-symbol inventory-symbol-straight" aria-hidden="true" />;
@@ -604,14 +602,13 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
               <option value="yellow-marker">Yellow marker</option>
               <option value="red-marker">Red marker</option>
               <option value="forty-five">45° Join</option>
-              <option value="ninety-degree-join">90° Join</option>
               <option value="t-piece">T-Piece</option>
               <option value="straight-join">Straight Join</option>
             </select>
           </label>
           <label>
             Length (m)
-            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join"} />
+            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join"} />
           </label>
           <label>
             Quantity

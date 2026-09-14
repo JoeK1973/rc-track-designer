@@ -506,7 +506,7 @@ const inventoryIssues = useMemo(() => {
         if (!selectedSet)
             return [];
         const keyForPiece = (piece) => {
-            if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "ninety-degree-join" || piece.type === "t-piece" || piece.type === "straight-join") {
+            if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
                 return piece.type;
             }
             return `${piece.type}-${Math.round(Number(piece.length) * 1000) / 1000}`;

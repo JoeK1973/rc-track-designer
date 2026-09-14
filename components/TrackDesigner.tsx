@@ -38,12 +38,13 @@ type Piece = {
 };
 type InventoryConnector = {
   id: string;
-  type: "forty-five" | "ninety-degree-join" | "t-piece" | "straight-join";
+  type: "forty-five" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
 type TrackSet = { id: string; name: string; ownerId: string; pieces: Array<Piece | InventoryConnector> };
 type TrackVisibility = "private" | "public";
+type AngleSnapMode = "45" | "22.5" | "infinite";
 type Club = { id: string; name: string };
 type RostrumPosition = "top" | "bottom" | "left" | "right";
 
@@ -687,6 +688,8 @@ const [measurementSnapPoint, setMeasurementSnapPoint] =
 const [undoStack, setUndoStack] = useState<HistoryState[]>([]);
 const [redoStack, setRedoStack] = useState<HistoryState[]>([]);
 const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
+const [angleSnapMode, setAngleSnapMode] = useState<AngleSnapMode>("45");
+const [validationEnabled, setValidationEnabled] = useState(true);
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackLoadError, setTrackLoadError] = useState("");
@@ -707,19 +710,6 @@ const [validationSelectionIndex, setValidationSelectionIndex] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
-  const marqueeSelectionRef = useRef<{
-    startX: number;
-    startY: number;
-    currentX: number;
-    currentY: number;
-    additive: boolean;
-  } | null>(null);
-  const [marqueeSelection, setMarqueeSelection] = useState<{
-    startX: number;
-    startY: number;
-    currentX: number;
-    currentY: number;
-  } | null>(null);
 
   useEffect(() => {
     selectedPieceIdsRef.current = new Set(selectedPieceIds);
@@ -1125,10 +1115,10 @@ useEffect(() => {
     [trackSets, selectedSetId]
   );
 const inventoryIssues = useMemo(() => {
-    if (!selectedSet) return [];
+    if (!validationEnabled || !selectedSet) return [];
 
     const keyForPiece = (piece: { type: string; length: number }) => {
-      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "ninety-degree-join" || piece.type === "t-piece" || piece.type === "straight-join") {
+      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
         return piece.type;
       }
 
@@ -1182,10 +1172,9 @@ const inventoryIssues = useMemo(() => {
     }
 
     const connectorRequirements = calculateConnectorRequirements(placedPieces, safeLength, safeWidth);
-    const connectorUsage: Array<["t-piece" | "forty-five" | "ninety-degree-join" | "straight-join", number, string]> = [
+    const connectorUsage: Array<["t-piece" | "forty-five" | "straight-join", number, string]> = [
       ["t-piece", connectorRequirements.tPiece, "T-Piece"],
       ["forty-five", connectorRequirements.fortyFive, "45° Join"],
-      ["ninety-degree-join", connectorRequirements.ninetyDegreeJoin, "90° Join"],
       ["straight-join", connectorRequirements.straightJoin, "Straight Join"],
     ];
 
@@ -1202,7 +1191,7 @@ const inventoryIssues = useMemo(() => {
     }
 
     return issues;
-  }, [selectedSet, placedPieces, safeLength, safeWidth]);
+  }, [selectedSet, placedPieces, safeLength, safeWidth, validationEnabled]);
 
   const selectedPiece = useMemo(
     () => placedPieces.find((piece) => piece.instanceId === selectedPieceId) ?? null,
@@ -1304,7 +1293,6 @@ type ConnectorRequirements = {
   tPiece: number;
   fortyFive: number;
   straightJoin: number;
-  ninetyDegreeJoin: number;
 };
 
 
@@ -1430,7 +1418,6 @@ function calculateConnectorRequirements(
     tPiece: 0,
     fortyFive: 0,
     straightJoin: 0,
-    ninetyDegreeJoin: 0,
   };
 
   const connectionNodes = findConnectionNodes(pieces);
@@ -1466,13 +1453,6 @@ function calculateConnectorRequirements(
       Math.abs(angle - 135) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
     ) {
       requirements.fortyFive += 1;
-      continue;
-    }
-
-    if (
-      Math.abs(angle - 90) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
-    ) {
-      requirements.ninetyDegreeJoin += 1;
     }
   }
 
@@ -1512,8 +1492,7 @@ const PRINT_COLOUR_PALETTE = [
 function calculatePickingList(
   pieces: PlacedPiece[],
   trackLengthMetres: number,
-  trackWidthMetres: number,
-  availableConnectorTypes: Set<InventoryConnector["type"]> = new Set()
+  trackWidthMetres: number
 ): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
@@ -1610,18 +1589,6 @@ function calculatePickingList(
       key: "forty-five",
       label: "45°",
       quantity: connectorRequirements.fortyFive,
-      section: "Connectors",
-    });
-  }
-
-  if (
-    connectorRequirements.ninetyDegreeJoin > 0 &&
-    availableConnectorTypes.has("ninety-degree-join")
-  ) {
-    rows.push({
-      key: "ninety-degree-join",
-      label: "90° Join",
-      quantity: connectorRequirements.ninetyDegreeJoin,
       section: "Connectors",
     });
   }
@@ -2690,17 +2657,17 @@ if (piece.type === "red-marker") {
 }
 
 useEffect(() => {
-  setCollidingPieceIds(findCollisions(placedPieces));
-}, [placedPieces]);
+  setCollidingPieceIds(validationEnabled ? findCollisions(placedPieces) : []);
+}, [placedPieces, validationEnabled]);
 
 const disconnectedEndpoints = useMemo(
-  () => findDisconnectedEndpoints(placedPieces),
-  [placedPieces]
+  () => validationEnabled ? findDisconnectedEndpoints(placedPieces) : [],
+  [placedPieces, validationEnabled]
 );
 
 const boundaryViolations = useMemo(
-  () => findBoundaryViolations(placedPieces),
-  [placedPieces, safeLength, safeWidth]
+  () => validationEnabled ? findBoundaryViolations(placedPieces) : [],
+  [placedPieces, safeLength, safeWidth, validationEnabled]
 );
 
 const boundaryViolationIds = useMemo(
@@ -2718,36 +2685,14 @@ const boundaryViolationIds = useMemo(
   [disconnectedEndpoints]
 );
 
-const availableConnectorTypes = useMemo(
-  () =>
-    new Set(
-      (selectedSet?.pieces ?? [])
-        .filter(
-          (piece): piece is InventoryConnector =>
-            piece.type === "forty-five" ||
-            piece.type === "ninety-degree-join" ||
-            piece.type === "t-piece" ||
-            piece.type === "straight-join"
-        )
-        .map((piece) => piece.type)
-    ),
-  [selectedSet]
-);
-
 const pickingList = useMemo(
-  () =>
-    calculatePickingList(
-      placedPieces,
-      safeLength,
-      safeWidth,
-      availableConnectorTypes
-    ),
-  [placedPieces, safeLength, safeWidth, availableConnectorTypes]
+  () => calculatePickingList(placedPieces, safeLength, safeWidth),
+  [placedPieces, safeLength, safeWidth]
 );
 
 
 function selectNextValidationIssue() {
-  if (disconnectedEndpoints.length === 0) return;
+  if (!validationEnabled || disconnectedEndpoints.length === 0) return;
 
   const nextIndex =
     validationSelectionIndex % disconnectedEndpoints.length;
@@ -2855,33 +2800,6 @@ function clearSelection() {
   setSelectedPieceIds(new Set());
   setSelectedMeasurementIndex(null);
 }
-
-  function startMarqueeSelection(event: React.PointerEvent<HTMLDivElement>) {
-    if (readOnly || measureMode || draggingPiece || movingId || event.target !== event.currentTarget) return;
-
-    const point = pointToCanvas(event.clientX, event.clientY);
-    if (!point) return;
-
-    const additive = event.ctrlKey || event.metaKey || event.shiftKey;
-    const selection = {
-      startX: event.clientX,
-      startY: event.clientY,
-      currentX: event.clientX,
-      currentY: event.clientY,
-      additive,
-    };
-
-    marqueeSelectionRef.current = selection;
-    setMarqueeSelection(selection);
-    setSelectedMeasurementIndex(null);
-    if (!additive) {
-      setSelectedPieceId(null);
-      setSelectedPieceIds(new Set());
-    }
-
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    event.preventDefault();
-  }
 
   function startMoving(event: React.PointerEvent, instanceId: string) {
     if (readOnly) return;
@@ -2992,6 +2910,12 @@ function clearSelection() {
   setRedoStack([]);
 }
 
+function getRotationStep() {
+  if (angleSnapMode === "22.5") return 22.5;
+  if (angleSnapMode === "infinite") return 1;
+  return 45;
+}
+
 function rotateSelected(direction: -1 | 1) {
   if (readOnly || selectedPieceIds.size === 0) return;
 
@@ -3001,6 +2925,7 @@ function rotateSelected(direction: -1 | 1) {
 
   if (selectedPieces.length === 0) return;
 
+  const rotationStep = getRotationStep();
   recordHistory();
 
   // A multi-selection behaves as one object: rotate every selected piece
@@ -3014,7 +2939,7 @@ function rotateSelected(direction: -1 | 1) {
         piece.instanceId === selectedId
           ? {
               ...piece,
-              rotation: normaliseRotation(piece.rotation + direction * 45),
+              rotation: normaliseRotation(piece.rotation + direction * rotationStep),
             }
           : piece
       )
@@ -3039,7 +2964,7 @@ function rotateSelected(direction: -1 | 1) {
     selectedCentres.reduce((sum, item) => sum + item.y, 0) /
     selectedCentres.length;
 
-  const angle = (direction * 45 * Math.PI) / 180;
+  const angle = (direction * rotationStep * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
 
@@ -3063,10 +2988,35 @@ function rotateSelected(direction: -1 | 1) {
         ...piece,
         x: (rotatedX / safeLength) * 100,
         y: (rotatedY / safeWidth) * 100,
-        rotation: normaliseRotation(piece.rotation + direction * 45),
+        rotation: normaliseRotation(piece.rotation + direction * rotationStep),
       };
     })
   );
+}
+
+function setSelectedPieceRotation(deltaOrAbsolute: number, absolute = false) {
+  if (readOnly || !selectedPiece || selectedPiece.locked || selectedPieceIds.size !== 1) return;
+
+  const nextRotation = normaliseRotation(
+    absolute ? deltaOrAbsolute : selectedPiece.rotation + deltaOrAbsolute
+  );
+
+  if (Math.abs(selectedPiece.rotation - nextRotation) < 0.000001) return;
+
+  recordHistory();
+  setPlacedPieces((current) =>
+    current.map((piece) =>
+      piece.instanceId === selectedPiece.instanceId
+        ? { ...piece, rotation: nextRotation }
+        : piece
+    )
+  );
+  setSaveMessage("");
+}
+
+function adjustInfiniteRotation(direction: -1 | 1) {
+  if (angleSnapMode !== "infinite") return;
+  setSelectedPieceRotation(direction);
 }
 
 function changeSelectedLength(direction: -1 | 1) {
@@ -3317,6 +3267,7 @@ useEffect(() => {
   selectedPieceIdsRef,
   selectedPiece,
   availableLengths,
+  angleSnapMode,
   safeLength,
   safeWidth,
 ]);
@@ -3499,18 +3450,6 @@ async function saveTrackDesign() {
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       if (draggingPiece) updateDragPreview(event.clientX, event.clientY);
-
-      const marquee = marqueeSelectionRef.current;
-      if (marquee && canvasRef.current) {
-        const rect = canvasRef.current.getBoundingClientRect();
-        const nextMarquee = {
-          ...marquee,
-          currentX: Math.max(rect.left, Math.min(rect.right, event.clientX)),
-          currentY: Math.max(rect.top, Math.min(rect.bottom, event.clientY)),
-        };
-        marqueeSelectionRef.current = nextMarquee;
-        setMarqueeSelection(nextMarquee);
-      }
       
 if (measureMode && measurementStart) {
   const target = event.target as HTMLElement;
@@ -3630,50 +3569,6 @@ if (movingId) {
 
     function handlePointerUp(event: PointerEvent) {
       const point = pointToCanvas(event.clientX, event.clientY);
-      const marquee = marqueeSelectionRef.current;
-
-      if (marquee) {
-        const dragDistance = Math.hypot(
-          event.clientX - marquee.startX,
-          event.clientY - marquee.startY
-        );
-
-        if (dragDistance >= 4 && canvasRef.current) {
-          const left = Math.min(marquee.startX, event.clientX);
-          const right = Math.max(marquee.startX, event.clientX);
-          const top = Math.min(marquee.startY, event.clientY);
-          const bottom = Math.max(marquee.startY, event.clientY);
-          const canvasRect = canvasRef.current.getBoundingClientRect();
-          const selectedIds = new Set<string>(marquee.additive ? selectedPieceIdsRef.current : []);
-
-          canvasRef.current
-            .querySelectorAll<HTMLElement>('[data-instance-id]')
-            .forEach((element) => {
-              const rect = element.getBoundingClientRect();
-              const intersects =
-                rect.right >= left &&
-                rect.left <= right &&
-                rect.bottom >= top &&
-                rect.top <= bottom;
-
-              if (intersects) {
-                const instanceId = element.getAttribute('data-instance-id');
-                if (instanceId) selectedIds.add(instanceId);
-              }
-            });
-
-          setSelectedPieceIds(selectedIds);
-          setSelectedPieceId(
-            selectedIds.size > 0 ? Array.from(selectedIds)[selectedIds.size - 1] : null
-          );
-          setSelectedMeasurementIndex(null);
-        } else if (!marquee.additive) {
-          clearSelection();
-        }
-
-        marqueeSelectionRef.current = null;
-        setMarqueeSelection(null);
-      }
 
 if (draggingPiece && point) {
   const instanceId =
@@ -4131,15 +4026,22 @@ setSnapIndicator(null);
 
 <div
 className={`track-validation ${
-  disconnectedEndpoints.length === 0 &&
-  collidingPieceIds.length === 0 &&
-  boundaryViolations.length === 0 &&
-  inventoryIssues.length === 0
-    ? "valid"
-    : "warning"
+  !validationEnabled
+    ? "valid validation-disabled"
+    : disconnectedEndpoints.length === 0 &&
+      collidingPieceIds.length === 0 &&
+      boundaryViolations.length === 0 &&
+      inventoryIssues.length === 0
+        ? "valid"
+        : "warning"
 }`}
 >
-{disconnectedEndpoints.length === 0 &&
+{!validationEnabled ? (
+  <>
+    <strong>✓ Validation disabled</strong>
+    <span>Disconnected endpoints, overlaps, boundary and inventory checks are not being reported.</span>
+  </>
+) : disconnectedEndpoints.length === 0 &&
 collidingPieceIds.length === 0 &&
 boundaryViolations.length === 0 &&
 inventoryIssues.length === 0 ? (
@@ -4230,18 +4132,18 @@ inventoryIssues.length === 0 ? (
             type="button"
             onClick={() => rotateSelected(-1)}
             disabled={readOnly || !selectedPiece}
-            title="Rotate anti-clockwise 45 degrees"
+            title={`Rotate anti-clockwise ${angleSnapMode === "45" ? "45" : angleSnapMode === "22.5" ? "22.5" : "1"} degrees`}
           >
-            ↺ <span>45°</span>
+            ↺ <span>{angleSnapMode === "45" ? "45°" : angleSnapMode === "22.5" ? "22.5°" : "1°"}</span>
           </button>
 
           <button
             type="button"
             onClick={() => rotateSelected(1)}
             disabled={readOnly || !selectedPiece}
-            title="Rotate clockwise 45 degrees"
+            title={`Rotate clockwise ${angleSnapMode === "45" ? "45" : angleSnapMode === "22.5" ? "22.5" : "1"} degrees`}
           >
-            ↻ <span>45°</span>
+            ↻ <span>{angleSnapMode === "45" ? "45°" : angleSnapMode === "22.5" ? "22.5°" : "1°"}</span>
           </button>
         </div>
 
@@ -4255,6 +4157,35 @@ inventoryIssues.length === 0 ? (
           ⧉ <span>Duplicate</span>
         </button>
       </div>
+    </div>
+
+    <div className="cad-tool-group cad-tool-group-angle">
+      <span className="cad-tool-group-label">Angle snapping</span>
+      <div className="cad-tool-group-buttons angle-snapping-controls">
+        <select value={angleSnapMode} onChange={(event) => setAngleSnapMode(event.target.value as AngleSnapMode)} aria-label="Angle snapping" className="angle-snap-select" disabled={readOnly}>
+          <option value="45">45 degrees</option>
+          <option value="22.5">22.5 degrees</option>
+          <option value="infinite">Infinite / Free rotation</option>
+        </select>
+        {angleSnapMode === "infinite" && (
+          <div className="rotation-angle-spinner" aria-label="Current rotation angle">
+            <span className="rotation-angle-value">{selectedPieceIds.size === 1 && selectedPiece ? `${Math.round(selectedPiece.rotation)}°` : "Multiple"}</span>
+            <div className="rotation-angle-arrows">
+              <button type="button" onClick={() => adjustInfiniteRotation(1)} disabled={readOnly || selectedPieceIds.size !== 1 || !selectedPiece || !!selectedPiece.locked} aria-label="Increase rotation by 1 degree" title="Increase rotation by 1 degree">▲</button>
+              <button type="button" onClick={() => adjustInfiniteRotation(-1)} disabled={readOnly || selectedPieceIds.size !== 1 || !selectedPiece || !!selectedPiece.locked} aria-label="Decrease rotation by 1 degree" title="Decrease rotation by 1 degree">▼</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <div className="cad-tool-group cad-tool-group-validation">
+      <span className="cad-tool-group-label">Validation</span>
+      <label className="validation-toggle">
+        <input type="checkbox" checked={validationEnabled} onChange={(event) => setValidationEnabled(event.target.checked)} />
+        <span className="validation-toggle-track" aria-hidden="true"><span /></span>
+        <span>Validate connections &amp; layout</span>
+      </label>
     </div>
 
     <div className="cad-tool-group cad-tool-group-measure">
@@ -4349,11 +4280,6 @@ inventoryIssues.length === 0 ? (
 
               
               onPointerDown={(event) => {
-  if (!measureMode && event.target === event.currentTarget) {
-    startMarqueeSelection(event);
-    return;
-  }
-
   if (measureMode) {
     const measurementPoint = getMeasurementPoint(
       event.clientX,
@@ -4391,7 +4317,7 @@ inventoryIssues.length === 0 ? (
     return;
   }
 
-  if (event.target === event.currentTarget && !marqueeSelectionRef.current) {
+  if (event.target === event.currentTarget) {
     clearSelection();
   }
 }}
@@ -4405,29 +4331,6 @@ inventoryIssues.length === 0 ? (
               <div className="rostrum-label">ROSTRUM</div>
               <div className="canvas-dimensions canvas-dimensions-top">{safeLength}m</div>
               <div className="canvas-dimensions canvas-dimensions-side">{safeWidth}m</div>
-
-{marqueeSelection && (() => {
-  const rect = canvasRef.current?.getBoundingClientRect();
-  if (!rect) return null;
-
-  const left = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
-  const top = Math.max(0, Math.min(100, ((Math.min(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
-  const right = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startX, marqueeSelection.currentX) - rect.left) / rect.width) * 100));
-  const bottom = Math.max(0, Math.min(100, ((Math.max(marqueeSelection.startY, marqueeSelection.currentY) - rect.top) / rect.height) * 100));
-
-  return (
-    <div
-      className="selection-marquee"
-      style={{
-        left: `${left}%`,
-        top: `${top}%`,
-        width: `${Math.max(0, right - left)}%`,
-        height: `${Math.max(0, bottom - top)}%`,
-      }}
-      aria-hidden="true"
-    />
-  );
-})()}
 
 {directionArrow && (
   <div
@@ -4482,11 +4385,11 @@ const lengthPercent =
 className={`placed-piece ${piece.type} ${
   selectedPieceIds.has(piece.instanceId) ? "selected" : ""
 } ${
-  collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
+  validationEnabled && collidingPieceIds.includes(piece.instanceId) ? "collision" : ""
 } ${
-  disconnectedPieceIds.has(piece.instanceId) ? "disconnected" : ""
+  validationEnabled && disconnectedPieceIds.has(piece.instanceId) ? "disconnected" : ""
 } ${
-  boundaryViolationIds.has(piece.instanceId) ? "boundary-warning" : ""
+  validationEnabled && boundaryViolationIds.has(piece.instanceId) ? "boundary-warning" : ""
 } ${
   piece.locked ? "locked" : ""
 }`}
@@ -4598,7 +4501,7 @@ className={`placed-piece ${piece.type} ${
    );
 })}
 
-{disconnectedEndpoints.map(({ instanceId, endpoint }) => {
+{validationEnabled && disconnectedEndpoints.map(({ instanceId, endpoint }) => {
   const point = metresToCanvasPoint(endpoint);
 
   return (
@@ -4831,7 +4734,13 @@ className={`placed-piece ${piece.type} ${
               <button type="button">ℹ Info</button>
             </div>
 
-            {disconnectedEndpoints.length === 0 &&
+            {!validationEnabled ? (
+              <div className="designer-message-row designer-message-success">
+                <span className="designer-message-icon">✓</span>
+                <strong>Validation disabled</strong>
+                <span>Validation checks are currently switched off in Editing Tools.</span>
+              </div>
+            ) : disconnectedEndpoints.length === 0 &&
             collidingPieceIds.length === 0 &&
             boundaryViolations.length === 0 &&
             inventoryIssues.length === 0 ? (
