@@ -38,7 +38,7 @@ type Piece = {
 };
 type InventoryConnector = {
   id: string;
-  type: "forty-five" | "t-piece" | "straight-join";
+  type: "forty-five" | "ninety-degree-join" | "t-piece" | "straight-join";
   length: number;
   quantity?: number;
 };
@@ -1128,7 +1128,7 @@ const inventoryIssues = useMemo(() => {
     if (!selectedSet) return [];
 
     const keyForPiece = (piece: { type: string; length: number }) => {
-      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "t-piece" || piece.type === "straight-join") {
+      if (piece.type === "yellow-marker" || piece.type === "red-marker" || piece.type === "forty-five" || piece.type === "ninety-degree-join" || piece.type === "t-piece" || piece.type === "straight-join") {
         return piece.type;
       }
 
@@ -1182,9 +1182,10 @@ const inventoryIssues = useMemo(() => {
     }
 
     const connectorRequirements = calculateConnectorRequirements(placedPieces, safeLength, safeWidth);
-    const connectorUsage: Array<["t-piece" | "forty-five" | "straight-join", number, string]> = [
+    const connectorUsage: Array<["t-piece" | "forty-five" | "ninety-degree-join" | "straight-join", number, string]> = [
       ["t-piece", connectorRequirements.tPiece, "T-Piece"],
       ["forty-five", connectorRequirements.fortyFive, "45° Join"],
+      ["ninety-degree-join", connectorRequirements.ninetyDegreeJoin, "90° Join"],
       ["straight-join", connectorRequirements.straightJoin, "Straight Join"],
     ];
 
@@ -1303,6 +1304,7 @@ type ConnectorRequirements = {
   tPiece: number;
   fortyFive: number;
   straightJoin: number;
+  ninetyDegreeJoin: number;
 };
 
 
@@ -1428,6 +1430,7 @@ function calculateConnectorRequirements(
     tPiece: 0,
     fortyFive: 0,
     straightJoin: 0,
+    ninetyDegreeJoin: 0,
   };
 
   const connectionNodes = findConnectionNodes(pieces);
@@ -1463,6 +1466,13 @@ function calculateConnectorRequirements(
       Math.abs(angle - 135) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
     ) {
       requirements.fortyFive += 1;
+      continue;
+    }
+
+    if (
+      Math.abs(angle - 90) <= CONNECTOR_ANGLE_TOLERANCE_DEGREES
+    ) {
+      requirements.ninetyDegreeJoin += 1;
     }
   }
 
@@ -1502,7 +1512,8 @@ const PRINT_COLOUR_PALETTE = [
 function calculatePickingList(
   pieces: PlacedPiece[],
   trackLengthMetres: number,
-  trackWidthMetres: number
+  trackWidthMetres: number,
+  availableConnectorTypes: Set<InventoryConnector["type"]> = new Set()
 ): PickingListRow[] {
   const straightLengths = new Map<number, number>();
   const ovalLengths = new Map<number, number>();
@@ -1599,6 +1610,18 @@ function calculatePickingList(
       key: "forty-five",
       label: "45°",
       quantity: connectorRequirements.fortyFive,
+      section: "Connectors",
+    });
+  }
+
+  if (
+    connectorRequirements.ninetyDegreeJoin > 0 &&
+    availableConnectorTypes.has("ninety-degree-join")
+  ) {
+    rows.push({
+      key: "ninety-degree-join",
+      label: "90° Join",
+      quantity: connectorRequirements.ninetyDegreeJoin,
       section: "Connectors",
     });
   }
@@ -2695,9 +2718,31 @@ const boundaryViolationIds = useMemo(
   [disconnectedEndpoints]
 );
 
+const availableConnectorTypes = useMemo(
+  () =>
+    new Set(
+      (selectedSet?.pieces ?? [])
+        .filter(
+          (piece): piece is InventoryConnector =>
+            piece.type === "forty-five" ||
+            piece.type === "ninety-degree-join" ||
+            piece.type === "t-piece" ||
+            piece.type === "straight-join"
+        )
+        .map((piece) => piece.type)
+    ),
+  [selectedSet]
+);
+
 const pickingList = useMemo(
-  () => calculatePickingList(placedPieces, safeLength, safeWidth),
-  [placedPieces, safeLength, safeWidth]
+  () =>
+    calculatePickingList(
+      placedPieces,
+      safeLength,
+      safeWidth,
+      availableConnectorTypes
+    ),
+  [placedPieces, safeLength, safeWidth, availableConnectorTypes]
 );
 
 
