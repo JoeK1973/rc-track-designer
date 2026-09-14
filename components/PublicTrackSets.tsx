@@ -85,8 +85,9 @@ function getPieceSummary(pieces: TrackPiece[]) {
     "red-marker": 2,
     "yellow-marker": 3,
     "forty-five": 4,
-    "t-piece": 5,
-    "straight-join": 6,
+    "ninety-degree-join": 5,
+    "t-piece": 6,
+    "straight-join": 7,
   };
 
   return Array.from(grouped.values()).sort((a, b) => {
