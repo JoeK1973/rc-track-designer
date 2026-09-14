@@ -212,7 +212,7 @@ export default function TrackSetManager({ mode = "list", trackSetId }: TrackSetM
 
   function addPiece() {
     const isMarker = pieceType === "yellow-marker" || pieceType === "red-marker";
-    const isConnectorType = pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join";
+    const isConnectorType = pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join";
     const value = normaliseLength(length);
     const parsedQuantity = Number(quantity);
 
@@ -611,7 +611,7 @@ const canPublishOfficial = canPublishOfficialTrackSet(role);
           </label>
           <label>
             Length (m)
-            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "t-piece" || pieceType === "straight-join"} />
+            <input value={length} onChange={(event) => setLength(event.target.value)} placeholder={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join" ? "Not required" : "e.g. 0.825"} inputMode="decimal" disabled={pieceType === "yellow-marker" || pieceType === "red-marker" || pieceType === "forty-five" || pieceType === "ninety-degree-join" || pieceType === "t-piece" || pieceType === "straight-join"} />
           </label>
           <label>
             Quantity
